@@ -16,11 +16,13 @@ import {
   ImagePlus,
   Layers,
   WandSparkles,
+  Plus,
+  Trash2,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { FILTER_PRESETS, DEFAULT_ADJUSTMENTS } from '../../utils/filterHelpers';
 import { ImageAdjustments } from '../../types/editor';
-import type { CurvePoint } from '../../types/editor';
+import type { AdjustmentLayer, CurvePoint, GradientMapStop } from '../../types/editor';
 import { DEFAULT_CURVES, DEFAULT_LEVELS } from '@photoshop-lite/editor-core';
 import { CurvesEditor } from './CurvesEditor';
 import { REVIVE_MODES, type ReviveMode } from '../../utils/photoRevive';
@@ -66,6 +68,7 @@ export const AdjustmentsPanel: React.FC = () => {
     cleanPhotoLayer,
     addImageLayer,
     aiStatus,
+    updateLayer,
   } = useEditorStore();
 
   const [quickMode, setQuickMode] = useState<ReviveMode>('natural');
@@ -73,6 +76,10 @@ export const AdjustmentsPanel: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId);
+  const adjustmentLayer =
+    selectedLayer?.type === 'adjustment' ? (selectedLayer as AdjustmentLayer) : null;
+  const isGradientMapAdj = adjustmentLayer?.kind === 'gradientMap';
+  const isPhotoFilterAdj = adjustmentLayer?.kind === 'photoFilter';
   const isImage = selectedLayer?.type === 'image';
   const adjustments = isImage ? selectedLayer.adjustments : DEFAULT_ADJUSTMENTS;
   const imageLayers = layers.filter((l) => l.type === 'image');
@@ -113,6 +120,125 @@ export const AdjustmentsPanel: React.FC = () => {
     if (!img) return;
     addImageLayer(img.src, img.name, img.width, img.height);
   };
+
+  if (adjustmentLayer && (isGradientMapAdj || isPhotoFilterAdj)) {
+    const patchAdj = (updates: Partial<AdjustmentLayer>) => {
+      updateLayer(adjustmentLayer.id, updates);
+    };
+
+  const gradientStops: GradientMapStop[] = [...(adjustmentLayer.gradientMapStops ?? [])].sort(
+      (a, b) => a.offset - b.offset
+    );
+
+    return (
+      <div className="flex flex-col h-full overflow-y-auto p-3 text-xs text-[var(--text-muted)] gap-3 select-none animate-panel-in">
+        <p className="font-display text-[13px] font-bold text-[var(--text-primary)]">
+          {isGradientMapAdj ? 'Gradient Map' : 'Photo Filter'}
+        </p>
+        <p className="text-[10px] text-[var(--text-faint)] leading-snug">
+          Adjusts layers below on canvas preview ({adjustmentLayer.name}).
+        </p>
+
+        {isGradientMapAdj && (
+          <div className="flex flex-col gap-2">
+            {gradientStops.map((stop, idx) => (
+              <div
+                key={`${stop.offset}-${idx}`}
+                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 flex flex-col gap-2"
+              >
+                <SliderRow
+                  label="Stop position"
+                  value={stop.offset}
+                  min={0}
+                  max={1}
+                  format={(v) => v.toFixed(2)}
+                  onChange={(v) => {
+                    const next = gradientStops.map((s, i) =>
+                      i === idx ? { ...s, offset: Math.max(0, Math.min(1, v)) } : s
+                    );
+                    patchAdj({ gradientMapStops: next });
+                  }}
+                />
+                <label className="flex items-center justify-between gap-2">
+                  <span>Color</span>
+                  <input
+                    type="color"
+                    value={stop.color}
+                    onChange={(e) => {
+                      const next = gradientStops.map((s, i) =>
+                        i === idx ? { ...s, color: e.target.value } : s
+                      );
+                      patchAdj({ gradientMapStops: next });
+                    }}
+                    className="h-7 w-12 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={gradientStops.length <= 2}
+                  onClick={() => {
+                    const next = gradientStops.filter((_, i) => i !== idx);
+                    patchAdj({ gradientMapStops: next });
+                  }}
+                  className="inline-flex items-center gap-1 self-end text-[10px] text-[var(--text-faint)] hover:text-[var(--danger)] disabled:opacity-40 cursor-pointer"
+                >
+                  <Trash2 size={11} /> Remove stop
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                const offset = gradientStops.length
+                  ? Math.min(1, (gradientStops[gradientStops.length - 1]?.offset ?? 0) + 0.15)
+                  : 0.5;
+                patchAdj({
+                  gradientMapStops: [
+                    ...gradientStops,
+                    { offset: Math.min(1, offset), color: '#888888' },
+                  ],
+                });
+              }}
+              className="inline-flex items-center justify-center gap-1 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-subtle)] py-2 text-[11px] hover:border-[var(--accent)] cursor-pointer"
+            >
+              <Plus size={12} /> Add stop
+            </button>
+          </div>
+        )}
+
+        {isPhotoFilterAdj && (
+          <div className="flex flex-col gap-2.5">
+            <label className="flex items-center justify-between gap-2">
+              <span>Filter color</span>
+              <input
+                type="color"
+                value={adjustmentLayer.photoFilterColor ?? '#e8a54b'}
+                onChange={(e) => patchAdj({ photoFilterColor: e.target.value })}
+                className="h-7 w-12 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+              />
+            </label>
+            <SliderRow
+              label="Density"
+              value={adjustmentLayer.photoFilterDensity ?? 0.35}
+              min={0}
+              max={1}
+              format={(v) => v.toFixed(2)}
+              onChange={(v) => patchAdj({ photoFilterDensity: v })}
+            />
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={adjustmentLayer.photoFilterPreserveLuminosity ?? true}
+                onChange={(e) => patchAdj({ photoFilterPreserveLuminosity: e.target.checked })}
+                className="accent-[var(--accent)]"
+              />
+              <span>Preserve luminosity</span>
+            </label>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (!isImage) {
     return (

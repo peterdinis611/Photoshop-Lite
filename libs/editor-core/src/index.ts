@@ -89,6 +89,8 @@ export {
 } from './classicFilters';
 export type { ClassicFilterKind } from './classicFilters';
 
+export { blendImageSources } from './blendSources';
+
 export {
   applyGradientMapImageData,
   applyPhotoFilterImageData,

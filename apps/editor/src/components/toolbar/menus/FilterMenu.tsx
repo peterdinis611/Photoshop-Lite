@@ -14,19 +14,16 @@ export const FilterMenu: React.FC<FilterMenuProps> = ({ onClose }) => {
     setActiveTool,
     removeBackground,
     upscaleLayer,
-    bakeClassicFilterOnSelected,
     selectLayer,
     aiStatus,
+    openClassicFilterModal,
   } = useEditorStore();
   const { selectedLayerId, isImageSelected, resolveImageId, runRevive, runCleanup } =
     useMenuActions(onClose);
 
-  const runClassicFilter = (
-    kind: Parameters<typeof bakeClassicFilterOnSelected>[0],
-    params: Record<string, number>
-  ) => {
+  const openFilter = (kind: Parameters<typeof openClassicFilterModal>[0]) => {
     if (!isImageSelected) return;
-    void bakeClassicFilterOnSelected(kind, params);
+    openClassicFilterModal(kind);
     onClose();
   };
 
@@ -60,43 +57,31 @@ export const FilterMenu: React.FC<FilterMenuProps> = ({ onClose }) => {
       <p className="px-2.5 pb-1 text-[10px] text-[var(--text-faint)] leading-snug">
         On smart objects, filters stay non-destructive and re-bake from the linked source.
       </p>
-      <Item disabled={busyOrNotImage} onClick={() => runClassicFilter('gaussian', { radius: 2 })}>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('gaussian')}>
         Gaussian Blur…
       </Item>
-      <Item
-        disabled={busyOrNotImage}
-        onClick={() => runClassicFilter('unsharp', { amount: 80, radius: 1.2, threshold: 0 })}
-      >
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('unsharp')}>
         Unsharp Mask…
       </Item>
-      <Item disabled={busyOrNotImage} onClick={() => runClassicFilter('noise', { amount: 12 })}>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('noise')}>
         Add Noise…
       </Item>
-      <Item disabled={busyOrNotImage} onClick={() => runClassicFilter('sharpen', { amount: 40 })}>
-        Sharpen
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('sharpen')}>
+        Sharpen…
       </Item>
-      <Item disabled={busyOrNotImage} onClick={() => runClassicFilter('highPass', { radius: 3 })}>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('highPass')}>
         High Pass…
       </Item>
-      <Item
-        disabled={busyOrNotImage}
-        onClick={() => runClassicFilter('motionBlur', { distance: 14, angle: 0 })}
-      >
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('motionBlur')}>
         Motion Blur…
       </Item>
-      <Item
-        disabled={busyOrNotImage}
-        onClick={() => runClassicFilter('radialBlur', { amount: 35 })}
-      >
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('radialBlur')}>
         Radial Blur…
       </Item>
-      <Item disabled={busyOrNotImage} onClick={() => runClassicFilter('median', { radius: 1 })}>
-        Median
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('median')}>
+        Median…
       </Item>
-      <Item
-        disabled={busyOrNotImage}
-        onClick={() => runClassicFilter('emboss', { amount: 80, angle: 135 })}
-      >
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('emboss')}>
         Emboss…
       </Item>
       <Sep />

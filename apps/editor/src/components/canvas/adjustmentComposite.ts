@@ -36,10 +36,17 @@ function mergeAdjustments(
     if (fold > 0.35) next.sepia = true;
   }
   if (adj.kind === 'photoFilter') {
+    // Live preview only — not a pixel-accurate Photo Filter bake.
     const density = Math.max(0, Math.min(1, (adj.photoFilterDensity ?? 0.35) * amount));
-    next.temperature = base.temperature + density * 42;
-    next.tint = base.tint + density * 14;
-    if (density > 0.25) next.sepia = true;
+    const hex = (adj.photoFilterColor ?? '#e8a54b').replace('#', '');
+    const r = parseInt(hex.slice(0, 2), 16) || 232;
+    const g = parseInt(hex.slice(2, 4), 16) || 165;
+    const b = parseInt(hex.slice(4, 6), 16) || 75;
+    const warmth = (r + g * 0.5 - b) / 255;
+    next.temperature = base.temperature + density * (28 + warmth * 36);
+    next.tint = base.tint + density * ((g - b) / 255) * 28;
+    next.saturation = base.saturation + density * 12;
+    if (density > 0.25 && !adj.photoFilterPreserveLuminosity) next.sepia = true;
   }
   return next;
 }

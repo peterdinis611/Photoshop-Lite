@@ -243,24 +243,115 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
     if (!file) return;
     try {
       const psd = await importPsdFile(file);
+      const { adjustmentsFromPsdImport } = await import('../../utils/psdImport');
       createBlankDocument(psd.width, psd.height, '#ffffff');
       setProjectTitle(psd.title);
-      for (const layer of psd.layers) {
-        addImageLayer(layer.src, layer.name, layer.width, layer.height);
-        const id = useEditorStore.getState().selectedLayerId;
-        if (!id) continue;
-        updateLayer(id, {
-          x: layer.x,
-          y: layer.y,
-          width: layer.width,
-          height: layer.height,
-          opacity: layer.opacity,
-          visible: layer.visible,
-          blendMode: layer.blendMode,
-          ...(layer.hasLayerMask && layer.layerMaskSrc
-            ? { hasLayerMask: true, layerMaskSrc: layer.layerMaskSrc }
-            : {}),
+      const store = useEditorStore.getState();
+      for (const node of psd.nodes) {
+        if (node.kind === 'image') {
+          store.addImageLayer(node.src, node.name, node.width, node.height);
+          const id = useEditorStore.getState().selectedLayerId;
+          if (!id) continue;
+          updateLayer(id, {
+            x: node.x,
+            y: node.y,
+            width: node.width,
+            height: node.height,
+            opacity: node.opacity,
+            visible: node.visible,
+            blendMode: node.blendMode,
+            ...(node.parentGroupId ? { parentGroupId: node.parentGroupId } : {}),
+            ...(node.hasLayerMask && node.layerMaskSrc
+              ? { hasLayerMask: true, layerMaskSrc: node.layerMaskSrc }
+              : {}),
+          });
+          continue;
+        }
+        if (node.kind === 'text') {
+          store.addTextLayer({ x: node.x + node.width / 2, y: node.y + node.height / 2 });
+          const id = useEditorStore.getState().selectedLayerId;
+          if (!id) continue;
+          updateLayer(id, {
+            name: node.name,
+            text: node.text,
+            fontFamily: node.fontFamily,
+            fontSize: node.fontSize,
+            fill: node.fill,
+            align: node.align,
+            x: node.x,
+            y: node.y,
+            width: node.width,
+            height: node.height,
+            opacity: node.opacity,
+            visible: node.visible,
+            blendMode: node.blendMode,
+            ...(node.parentGroupId ? { parentGroupId: node.parentGroupId } : {}),
+          });
+          continue;
+        }
+        if (node.kind === 'adjustment') {
+          store.addAdjustmentLayer(node.adjustmentKind);
+          const id = useEditorStore.getState().selectedLayerId;
+          if (!id) continue;
+          updateLayer(id, {
+            name: node.name,
+            opacity: node.opacity,
+            visible: node.visible,
+            blendMode: node.blendMode,
+            adjustments: adjustmentsFromPsdImport(node),
+            ...(node.gradientMapStops ? { gradientMapStops: node.gradientMapStops } : {}),
+            ...(node.photoFilterColor
+              ? {
+                  photoFilterColor: node.photoFilterColor,
+                  photoFilterDensity: node.photoFilterDensity,
+                  photoFilterPreserveLuminosity: node.photoFilterPreserveLuminosity,
+                }
+              : {}),
+            ...(node.parentGroupId ? { parentGroupId: node.parentGroupId } : {}),
+          });
+        }
+      }
+
+      if (psd.groupStubs.length > 0) {
+        const afterLayers = useEditorStore.getState().layers;
+        const groupLayers = psd.groupStubs.map((stub) => {
+          const childIds = afterLayers
+            .filter((l) => l.parentGroupId === stub.id)
+            .map((l) => l.id);
+          let minX = Infinity;
+          let minY = Infinity;
+          let maxX = -Infinity;
+          let maxY = -Infinity;
+          for (const cid of childIds) {
+            const c = afterLayers.find((l) => l.id === cid);
+            if (!c) continue;
+            const w = c.width * Math.abs(c.scaleX);
+            const h = c.height * Math.abs(c.scaleY);
+            minX = Math.min(minX, c.x);
+            minY = Math.min(minY, c.y);
+            maxX = Math.max(maxX, c.x + w);
+            maxY = Math.max(maxY, c.y + h);
+          }
+          return {
+            id: stub.id,
+            name: stub.name,
+            type: 'group' as const,
+            visible: stub.visible,
+            locked: false,
+            opacity: stub.opacity,
+            blendMode: 'source-over' as const,
+            x: Number.isFinite(minX) ? minX : 0,
+            y: Number.isFinite(minY) ? minY : 0,
+            width: Number.isFinite(maxX) ? Math.max(1, maxX - minX) : 1,
+            height: Number.isFinite(maxY) ? Math.max(1, maxY - minY) : 1,
+            scaleX: 1,
+            scaleY: 1,
+            rotation: 0,
+            expanded: true,
+            childIds,
+          };
         });
+        useEditorStore.setState((s) => ({ layers: [...s.layers, ...groupLayers] }));
       }
       // addImageLayer sizes the canvas to the first layer; restore the PSD canvas.
       // Importing is a fresh document, so drop the per-layer history entries too.
@@ -271,11 +362,14 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
         future: [],
       });
       onFitToScreen();
-      const groupNote =
-        psd.groupStubs.length > 0 ? ` · ${psd.groupStubs.length} groups (stubs)` : '';
+      const groupNote = psd.groupStubs.length > 0 ? ` · ${psd.groupStubs.length} groups` : '';
+      const textN = psd.nodes.filter((n) => n.kind === 'text').length;
+      const adjN = psd.nodes.filter((n) => n.kind === 'adjustment').length;
+      const extra =
+        (textN ? ` · ${textN} text` : '') + (adjN ? ` · ${adjN} adj` : '');
       notify.success(
         'PSD imported',
-        `${psd.layers.length} layers${groupNote} · ${psd.width}×${psd.height}`
+        `${psd.nodes.length} layers${groupNote}${extra} · ${psd.width}×${psd.height}`
       );
     } catch (err) {
       notify.error(

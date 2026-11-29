@@ -14,7 +14,7 @@ export const SelectAndMaskModal: React.FC = () => {
   const [radius, setRadius] = useState(2);
   const [contrast, setContrast] = useState(0);
   const [shiftEdge, setShiftEdge] = useState(0);
-  const [outputToMask, setOutputToMask] = useState(false);
+  const [outputToMask, setOutputToMask] = useState(false); // true = apply as layer mask
   const [busy, setBusy] = useState(false);
   const featherGen = useRef(0);
 
@@ -125,15 +125,48 @@ export const SelectAndMaskModal: React.FC = () => {
               </div>
             </label>
           ))}
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={outputToMask}
-              onChange={(e) => setOutputToMask(e.target.checked)}
-              className="accent-[var(--accent)]"
-            />
-            <span>Output to layer mask</span>
-          </label>
+          <div className="flex flex-col gap-1.5">
+            <span className="font-mono-ui text-[9px] uppercase tracking-wider text-[var(--text-faint)]">
+              Output
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Selection output"
+              className="grid grid-cols-2 gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!outputToMask}
+                onClick={() => setOutputToMask(false)}
+                className={`rounded-[var(--radius-sm)] px-2 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                  !outputToMask
+                    ? 'bg-[var(--accent)] text-[#1a1208] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Keep live selection
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={outputToMask}
+                onClick={() => setOutputToMask(true)}
+                className={`rounded-[var(--radius-sm)] px-2 py-2 text-[11px] font-medium cursor-pointer transition-colors ${
+                  outputToMask
+                    ? 'bg-[var(--accent)] text-[#1a1208] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Apply as layer mask
+              </button>
+            </div>
+            <p className="text-[10px] text-[var(--text-faint)] leading-snug">
+              {outputToMask
+                ? 'OK bakes the feathered edge into the active image layer mask.'
+                : 'OK keeps the selection editable; use the refine brush after.'}
+            </p>
+          </div>
           {!hasSel && (
             <p className="text-[11px] text-[var(--danger,#c45)]">No active selection.</p>
           )}

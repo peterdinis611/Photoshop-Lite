@@ -940,6 +940,23 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
     const members = layers.filter((l) => targetIds.includes(l.id) && l.type !== 'group');
     if (members.length === 0) return;
 
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const m of members) {
+      const w = m.width * Math.abs(m.scaleX);
+      const h = m.height * Math.abs(m.scaleY);
+      minX = Math.min(minX, m.x);
+      minY = Math.min(minY, m.y);
+      maxX = Math.max(maxX, m.x + w);
+      maxY = Math.max(maxY, m.y + h);
+    }
+    const bx = Number.isFinite(minX) ? minX : 0;
+    const by = Number.isFinite(minY) ? minY : 0;
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+
     get().commitHistory('Group Layers');
     const groupId = makeId('group');
     const group: GroupLayer = {
@@ -950,10 +967,10 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
       locked: false,
       opacity: 1,
       blendMode: 'source-over',
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
+      x: bx,
+      y: by,
+      width: bw,
+      height: bh,
       scaleX: 1,
       scaleY: 1,
       rotation: 0,

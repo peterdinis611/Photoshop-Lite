@@ -242,7 +242,7 @@ export const FileMenu: React.FC<FileMenuProps> = ({
           onClose();
         }}
       >
-        <FileImage size={13} /> Export PSD (partial)…
+        <FileImage size={13} /> Export PSD…
       </Item>
     </MenuPanel>
   );

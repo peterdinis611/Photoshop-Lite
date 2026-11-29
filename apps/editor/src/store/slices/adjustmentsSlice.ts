@@ -489,8 +489,11 @@ export const createAdjustmentsSlice: StateCreator<EditorStore, [], [], Adjustmen
     });
     try {
       let src = base;
+      const { blendImageSources } = await import('@photoshop-lite/editor-core');
       for (const f of stack) {
-        src = await bakeClassicFilter(src, f.kind, f.params);
+        const filtered = await bakeClassicFilter(src, f.kind, f.params);
+        const op = f.opacity ?? 1;
+        src = op >= 0.999 ? filtered : await blendImageSources(src, filtered, op);
       }
       set((state) => ({
         layers: state.layers.map((l) =>

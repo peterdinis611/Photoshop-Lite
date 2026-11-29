@@ -14,6 +14,7 @@ import { DrawingLayerItem } from './DrawingLayerItem';
 import { PathLayerItem } from './PathLayerItem';
 import { GradientLayerItem } from './GradientLayerItem';
 import { AdjustmentLayerItem } from './AdjustmentLayerItem';
+import { GroupLayerItem } from './GroupLayerItem';
 import { applyAdjustmentLayers } from './adjustmentComposite';
 import { CanvasRulers } from './CanvasRulers';
 import { CanvasGrid } from './CanvasGrid';
@@ -122,6 +123,13 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
 
   const [containerSize, setContainerSize] = useState({ width: 1000, height: 700 });
   const [keepRatio, setKeepRatio] = useState(false);
+  const pinchRef = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    zoom: number;
+    pan: { x: number; y: number };
+  } | null>(null);
 
   // Click on the empty canvas (tools without a pointer-down handler): deselect everything
   const handleUnhandledPointerDown = useCallback(
@@ -295,6 +303,61 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     [applyWheel]
   );
 
+  const touchDistance = (touches: React.TouchList) => {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  };
+
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length === 2) {
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const { zoom: z, pan: p } = useEditorStore.getState();
+        pinchRef.current = {
+          dist: touchDistance(e.touches),
+          midX,
+          midY,
+          zoom: z,
+          pan: { ...p },
+        };
+      }
+    },
+    []
+  );
+
+  const handleTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (e.touches.length !== 2 || !pinchRef.current) return;
+      e.preventDefault();
+      const stage = stageRef.current;
+      if (!stage) return;
+      const box = stage.container().getBoundingClientRect();
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const dist = touchDistance(e.touches);
+      const start = pinchRef.current;
+      const scale = Math.max(0.1, Math.min(8, start.zoom * (dist / start.dist)));
+      const ptrX = midX - box.left;
+      const ptrY = midY - box.top;
+      const mousePointTo = {
+        x: (ptrX - start.pan.x) / start.zoom,
+        y: (ptrY - start.pan.y) / start.zoom,
+      };
+      setZoom(scale);
+      setPan({
+        x: ptrX - mousePointTo.x * scale,
+        y: ptrY - mousePointTo.y * scale,
+      });
+    },
+    [setPan, setZoom]
+  );
+
+  const handleTouchEnd = useCallback(() => {
+    if (pinchRef.current) pinchRef.current = null;
+  }, []);
+
   // Snap dragged layers to guides (Stage receives bubbling dragmove events)
   const handleDragMove = (e: Konva.KonvaEventObject<DragEvent>) => {
     if (!snapToGuides || guides.length === 0) return;
@@ -341,8 +404,13 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden select-none bg-[var(--bg-app)] ${getCursorClass()}`}
+      className={`canvas-stage-shell relative w-full h-full overflow-hidden select-none bg-[var(--bg-app)] ${getCursorClass()}`}
+      style={{ touchAction: 'none' }}
       onWheel={handleWheel}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       onMouseLeave={dispatch.onMouseLeave}
     >
       {/* Rulers */}
@@ -395,7 +463,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
 
           {/* Document Layers (rendered in array order: bottom to top) */}
           {renderLayers.map((layer) => {
-            if (layer.type === 'group') return null;
+            if (layer.type === 'group') {
+              if (layer.parentGroupId && hiddenGroupIds.has(layer.parentGroupId)) return null;
+              if (!layer.visible || layer.expanded === false) return null;
+              const members = layers.filter((l) => l.parentGroupId === layer.id);
+              return (
+                <GroupLayerItem
+                  key={layer.id}
+                  layer={layer}
+                  members={members}
+                  isSelected={layer.id === selectedLayerId}
+                  onSelect={() => selectLayer(layer.id)}
+                />
+              );
+            }
             if (layer.parentGroupId && hiddenGroupIds.has(layer.parentGroupId)) return null;
             const isSelected = layer.id === selectedLayerId;
 

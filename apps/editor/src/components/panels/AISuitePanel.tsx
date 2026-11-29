@@ -37,7 +37,7 @@ import { PORTRAIT_MODES, type PortraitMode } from '../../utils/photoPortrait';
 import { CLARITY_MODES, type ClarityMode } from '../../utils/photoClarity';
 import { OUTPAINT_PRESETS, type OutpaintPreset } from '../../utils/photoOutpaint';
 import { IMAGE_ACCEPT, loadImageFiles } from '../../utils/loadImageFiles';
-import type { AiStylePreset } from '@photoshop-lite/shared-types';
+import type { AiStylePreset, HealthCheckResponse } from '@photoshop-lite/shared-types';
 import { aiApiClient } from '@photoshop-lite/editor-ai-client';
 import { extractPaletteFromImage } from '@photoshop-lite/editor-core';
 import { PanelEmptyState } from './PanelEmptyState';
@@ -69,6 +69,8 @@ export const AISuitePanel: React.FC = () => {
     outpaintDocument,
     runBatchLab,
     runCloudAiJob,
+    runOfflineCaption,
+    runOfflineSegment,
     aiStatus,
     lastCaption,
     removeBgApiKey,
@@ -122,6 +124,18 @@ export const AISuitePanel: React.FC = () => {
   const [serverReplicate, setServerReplicate] = useState(false);
   const [serverHuggingFace, setServerHuggingFace] = useState(false);
   const [serverReachable, setServerReachable] = useState(false);
+  const [providerHealth, setProviderHealth] = useState<HealthCheckResponse | null>(null);
+
+  const PROVIDER_FLAGS: { key: keyof HealthCheckResponse; label: string }[] = [
+    { key: 'falConfigured', label: 'FAL' },
+    { key: 'togetherConfigured', label: 'Together' },
+    { key: 'clipdropConfigured', label: 'Clipdrop' },
+    { key: 'deepAiConfigured', label: 'DeepAI' },
+    { key: 'photoroomConfigured', label: 'Photoroom' },
+    { key: 'huggingfaceConfigured', label: 'HF' },
+    { key: 'replicateConfigured', label: 'Replicate' },
+    { key: 'removeBgConfigured', label: 'Remove.bg' },
+  ];
   const openFileRef = useRef<HTMLInputElement>(null);
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId);
@@ -143,15 +157,16 @@ export const AISuitePanel: React.FC = () => {
     let cancelled = false;
     void aiApiClient
       .getHealth()
-      .then(() => {
+      .then((health) => {
         if (cancelled) return;
-        // Public /health no longer advertises which keys exist — assume API may serve cloud jobs.
-        setServerReachable(true);
-        setServerReplicate(true);
-        setServerHuggingFace(true);
+        setProviderHealth(health);
+        setServerReachable(health.status === 'ok');
+        setServerReplicate(Boolean(health.replicateConfigured));
+        setServerHuggingFace(Boolean(health.huggingfaceConfigured));
       })
       .catch(() => {
         if (cancelled) return;
+        setProviderHealth(null);
         setServerReachable(false);
         setServerReplicate(false);
         setServerHuggingFace(false);
@@ -239,6 +254,36 @@ export const AISuitePanel: React.FC = () => {
               Free fallbacks on the API: FAL_KEY, TOGETHER_API_KEY, FIREWORKS_API_KEY,
               CLIPDROP_API_KEY, DEEPAI_API_KEY, PHOTOROOM_API_KEY (see .env.example).
             </p>
+          </div>
+        )}
+
+        {serverReachable && providerHealth && (
+          <div className="mt-2 space-y-1">
+            <div className="flex flex-wrap gap-1">
+              {PROVIDER_FLAGS.map(({ key, label }) => {
+                const on = Boolean(providerHealth[key]);
+                return (
+                  <span
+                    key={String(key)}
+                    className={`inline-flex items-center rounded px-1.5 py-0.5 font-mono-ui text-[8px] uppercase tracking-wide border ${
+                      on
+                        ? 'border-[var(--accent)]/50 bg-[var(--accent-dim)] text-[var(--accent-hot)]'
+                        : 'border-[var(--border-subtle)] text-[var(--text-faint)] opacity-70'
+                    }`}
+                    title={on ? `${label} configured on API` : `${label} not configured`}
+                  >
+                    {label}
+                  </span>
+                );
+              })}
+            </div>
+            {providerHealth.workspaceLimits && (
+              <p className="font-mono-ui text-[9px] text-[var(--text-faint)]">
+                Quota: {providerHealth.workspaceLimits.maxProjects} projects /{' '}
+                {providerHealth.workspaceLimits.maxAssets} assets /{' '}
+                {Math.round(providerHealth.workspaceLimits.maxBytes / (1024 * 1024))} MB
+              </p>
+            )}
           </div>
         )}
 
@@ -740,6 +785,46 @@ export const AISuitePanel: React.FC = () => {
                   </button>
                 </section>
               )}
+
+              <section className="lab-card">
+                <div className="lab-card-head">
+                  <div>
+                    <h3 className="flex items-center gap-1.5">
+                      <Cpu size={14} className="text-[var(--accent-hot)]" />
+                      Offline transformers.js
+                    </h3>
+                    <p>Caption &amp; segment in the browser — first run caches model weights.</p>
+                  </div>
+                  <span className="lab-badge lab-badge--accent">WASM</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || !hasImage}
+                    className="lab-ghost-btn"
+                    onClick={() => {
+                      const id = resolveImageId();
+                      if (id) void runOfflineCaption(id);
+                    }}
+                  >
+                    <MessageSquareText size={13} />
+                    Caption offline
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !hasImage}
+                    className="lab-ghost-btn"
+                    onClick={() => {
+                      const id = resolveImageId();
+                      if (id) void runOfflineSegment(id);
+                    }}
+                  >
+                    <VenetianMask size={13} />
+                    Segment → mask
+                  </button>
+                </div>
+                {lastCaption && <p className="lab-caption">{lastCaption}</p>}
+              </section>
 
               <section className="lab-card lab-card--compact">
                 <div className="lab-card-head">

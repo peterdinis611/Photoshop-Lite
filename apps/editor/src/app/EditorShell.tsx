@@ -59,6 +59,11 @@ const SelectAndMaskModal = lazy(() =>
     default: m.SelectAndMaskModal,
   }))
 );
+const ClassicFilterModal = lazy(() =>
+  import('../components/modals/ClassicFilterModal').then((m) => ({
+    default: m.ClassicFilterModal,
+  }))
+);
 const OnboardingTour = lazy(() =>
   import('../components/onboarding/OnboardingTour').then((m) => ({ default: m.OnboardingTour }))
 );
@@ -159,6 +164,7 @@ function EditorWorkspace() {
         <FillModal />
         <ColorRangeModal />
         <SelectAndMaskModal />
+        <ClassicFilterModal />
         <ShortcutsModal />
         <OnboardingTour />
       </Suspense>

@@ -474,7 +474,7 @@ export const ToolsPanel: React.FC = () => {
   return (
     <>
       <aside
-        className="shell-tools tools-rail w-13 bg-[var(--bg-panel)] border-r border-[var(--border-subtle)] flex flex-col items-center py-2 z-40 select-none justify-between"
+        className="shell-tools tools-panel tools-rail w-13 bg-[var(--bg-panel)] border-r border-[var(--border-subtle)] flex flex-col items-center py-2 z-40 select-none justify-between"
         data-tour="tour-tools"
         aria-label="Tools"
       >

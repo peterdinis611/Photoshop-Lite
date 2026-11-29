@@ -2,7 +2,12 @@ import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
 import type { ImageLayer, AIStatus } from '../../types/editor';
 import { DEFAULT_ADJUSTMENTS, clientSideSuperResolution, deepClone, getErrorMessage, bakeRevivePixels, computeReviveAdjustments, bakeCleanupPixels, bakeRelightPixels, bakePortraitPixels, bakeClarityPixels, bakeColorMatchPixels, computeOutpaintLayout, expandImageWithEdgeFill, buildOutpaintBorderMask, rasterizeImageToSize, selectionToMaskDataUrl, type ReviveMode, type CleanupMode, type RelightMode, type PortraitMode, type ClarityMode, type OutpaintPreset } from '@photoshop-lite/editor-core';
-import { aiApiClient, executeBackgroundRemoval } from '@photoshop-lite/editor-ai-client';
+import {
+  aiApiClient,
+  executeBackgroundRemoval,
+  offlineCaption,
+  offlineSegment,
+} from '@photoshop-lite/editor-ai-client';
 import type { AiJobKind, AiStylePreset, AiRelightPreset } from '@photoshop-lite/shared-types';
 import { derivativeName, rasterMaskToLayerMask } from '../helpers';
 
@@ -79,6 +84,10 @@ export interface AISlice {
       applyInPlace?: boolean;
     }
   ) => Promise<void>;
+  /** On-device transformers.js caption (no API). */
+  runOfflineCaption: (id: string) => Promise<void>;
+  /** On-device transformers.js segment → layer mask. */
+  runOfflineSegment: (id: string) => Promise<void>;
   setAIStatus: (status: Partial<AIStatus>) => void;
   setApiKeys: (keys: { removeBgApiKey?: string; replicateApiKey?: string }) => void;
 }
@@ -1166,8 +1175,67 @@ export const createAISlice: StateCreator<EditorStore, [], [], AISlice> = (set, g
           });
           return;
         }
+        if (kind === 'caption') {
+          const cap = await offlineCaption(layer.src, (progress, statusText) => {
+            set({
+              aiStatus: {
+                isProcessing: true,
+                action: 'caption',
+                progress,
+                statusText,
+              },
+            });
+          });
+          set({
+            lastCaption: cap.text,
+            aiStatus: {
+              isProcessing: false,
+              action: null,
+              progress: 100,
+              statusText: `Offline caption · ${cap.model}`,
+            },
+          });
+          return;
+        }
+        if (kind === 'segment') {
+          const seg = await offlineSegment(layer.src, (progress, statusText) => {
+            set({
+              aiStatus: {
+                isProcessing: true,
+                action: 'segment',
+                progress,
+                statusText,
+              },
+            });
+          });
+          if (options.applyAsMask !== false) {
+            const layerMaskSrc = await rasterMaskToLayerMask(seg.maskDataUrl, layer);
+            get().commitHistory('Offline Segment Mask');
+            get().updateLayer(id, { hasLayerMask: true, layerMaskSrc });
+            set({
+              activeTool: 'refineBrush',
+              aiStatus: {
+                isProcessing: false,
+                action: null,
+                progress: 100,
+                statusText: `Offline segment (${seg.label}) · mask applied`,
+              },
+            });
+            return;
+          }
+          set({
+            lastCaption: seg.label,
+            aiStatus: {
+              isProcessing: false,
+              action: null,
+              progress: 100,
+              statusText: `Offline segment · ${seg.label}`,
+            },
+          });
+          return;
+        }
         throw new Error(
-          `${actionLabel[kind]} needs Replicate or Hugging Face. Set REPLICATE_API_TOKEN or HF_TOKEN in .env (or paste an r8_ key in Lab → Keys). Local Revive / Clean / Relight / Cutout / Upscale still work offline.`
+          `${actionLabel[kind]} needs Replicate or Hugging Face. Set REPLICATE_API_TOKEN or HF_TOKEN in .env (or paste an r8_ key in Lab → Keys). Local Revive / Clean / Relight / Cutout / Upscale / Caption / Segment still work offline.`
         );
       }
 
@@ -1295,6 +1363,89 @@ export const createAISlice: StateCreator<EditorStore, [], [], AISlice> = (set, g
           progress: 0,
           statusText: '',
           error: getErrorMessage(e, `${kind} failed`),
+        },
+      });
+    }
+  },
+
+  runOfflineCaption: async (id) => {
+    const layer = get().layers.find((l) => l.id === id);
+    if (!layer || layer.type !== 'image') return;
+    set({
+      aiStatus: {
+        isProcessing: true,
+        action: 'caption',
+        progress: 5,
+        statusText: 'Loading on-device caption model…',
+        error: undefined,
+      },
+    });
+    try {
+      const cap = await offlineCaption(layer.src, (progress, statusText) => {
+        set({
+          aiStatus: { isProcessing: true, action: 'caption', progress, statusText },
+        });
+      });
+      set({
+        lastCaption: cap.text,
+        aiStatus: {
+          isProcessing: false,
+          action: null,
+          progress: 100,
+          statusText: `Offline · ${cap.text}`,
+        },
+      });
+    } catch (e: unknown) {
+      set({
+        aiStatus: {
+          isProcessing: false,
+          action: null,
+          progress: 0,
+          statusText: '',
+          error: getErrorMessage(e, 'Offline caption failed'),
+        },
+      });
+    }
+  },
+
+  runOfflineSegment: async (id) => {
+    const layer = get().layers.find((l) => l.id === id);
+    if (!layer || layer.type !== 'image') return;
+    set({
+      aiStatus: {
+        isProcessing: true,
+        action: 'segment',
+        progress: 5,
+        statusText: 'Loading on-device segment model…',
+        error: undefined,
+      },
+    });
+    try {
+      const seg = await offlineSegment(layer.src, (progress, statusText) => {
+        set({
+          aiStatus: { isProcessing: true, action: 'segment', progress, statusText },
+        });
+      });
+      const layerMaskSrc = await rasterMaskToLayerMask(seg.maskDataUrl, layer);
+      get().commitHistory('Offline Segment Mask');
+      get().updateLayer(id, { hasLayerMask: true, layerMaskSrc });
+      set({
+        activeTool: 'refineBrush',
+        aiStatus: {
+          isProcessing: false,
+          action: null,
+          progress: 100,
+          statusText: `Offline segment (${seg.label}) · mask applied`,
+        },
+      });
+    } catch (e: unknown) {
+      set({
+        aiStatus: {
+          isProcessing: false,
+          action: null,
+          progress: 0,
+          statusText: '',
+          error: getErrorMessage(e, 'Offline segment failed'),
         },
       });
     }

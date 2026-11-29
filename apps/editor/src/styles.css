@@ -1403,6 +1403,47 @@
   transform: translateY(1px) scale(0.985);
 }
 
+@media (pointer: coarse) {
+  .tools-panel .tool-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Tablet / touch shell — larger hit targets, no hover-only affordances */
+  .shell-options {
+    min-height: 3rem;
+  }
+
+  .shell-status {
+    min-height: 2.25rem;
+    font-size: 12px;
+  }
+
+  .menu-item,
+  .lab-ghost-btn,
+  .lab-cta,
+  .panel-tab,
+  .ui-interactive {
+    min-height: 44px;
+  }
+
+  .layers-row,
+  .layer-row {
+    min-height: 44px;
+  }
+
+  .right-sidebar,
+  .shell-sidebar {
+    --panel-pad: 0.75rem;
+  }
+
+  input[type='range'] {
+    height: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-panel-in,
   .animate-safelight,

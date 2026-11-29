@@ -2,18 +2,25 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   FolderArchive,
   Image as ImageIcon,
+  Search,
   Shapes,
   Sparkles,
   Trash2,
   Upload,
 } from 'pulsoicon-react';
+import { useDebouncedCallback } from '@tanstack/react-pacer';
 import { aiApiClient } from '@photoshop-lite/editor-ai-client';
-import type { AssetResponseDto, CatalogItem, CatalogKind } from '@photoshop-lite/shared-types';
+import type {
+  AssetResponseDto,
+  CatalogItem,
+  CatalogKind,
+  StockPhotoItem,
+} from '@photoshop-lite/shared-types';
 import { useEditorStore } from '../../store/editorStore';
 import { notify } from '../../utils/notify';
 import { createFastFuse, fuseSearch } from '../../utils/fuzzySearch';
 
-type Tab = 'workspace' | CatalogKind;
+type Tab = 'workspace' | CatalogKind | 'stock';
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -26,6 +33,7 @@ function fileToDataUrl(file: File): Promise<string> {
 
 const TABS: { id: Tab; label: string; Icon: typeof FolderArchive }[] = [
   { id: 'workspace', label: 'Library', Icon: FolderArchive },
+  { id: 'stock', label: 'Stock', Icon: Search },
   { id: 'textures', label: 'Textures', Icon: ImageIcon },
   { id: 'placeholders', label: 'Plates', Icon: Sparkles },
   { id: 'avatars', label: 'Marks', Icon: Shapes },
@@ -44,6 +52,8 @@ export const AssetsPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [stockQuery, setStockQuery] = useState('nature');
+  const [stockItems, setStockItems] = useState<StockPhotoItem[]>([]);
 
   const refreshWorkspace = useCallback(async () => {
     setLoading(true);
@@ -94,14 +104,32 @@ export const AssetsPanel: React.FC = () => {
     []
   );
 
+  const runStockSearch = useDebouncedCallback(
+    (q: string) => {
+      setLoading(true);
+      setError(null);
+      aiApiClient
+        .searchStock(q, 1)
+        .then((res) => setStockItems(res.items))
+        .catch((e: unknown) => {
+          setStockItems([]);
+          setError(e instanceof Error ? e.message : 'Stock search failed');
+        })
+        .finally(() => setLoading(false));
+    },
+    { wait: 380 }
+  );
+
   useEffect(() => {
     if (tab === 'workspace') {
       void refreshWorkspace();
+    } else if (tab === 'stock') {
+      runStockSearch(stockQuery);
     } else {
       // Load catalog once per tab — Fuse filters locally (except avatars seed on Go)
       void refreshCatalog(tab, tab === 'avatars' ? query : undefined);
     }
-  }, [tab, refreshWorkspace, refreshCatalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, refreshWorkspace, refreshCatalog, runStockSearch, stockQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     return () => {
@@ -169,6 +197,51 @@ export const AssetsPanel: React.FC = () => {
     }
   };
 
+  const placeStock = async (item: StockPhotoItem) => {
+    setBusyId(item.id);
+    try {
+      let dataUrl: string;
+      try {
+        const proxied = await aiApiClient.fetchStockImage(item.fullUrl);
+        dataUrl = proxied.dataUrl;
+      } catch {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('Could not load remote image'));
+          img.src = item.fullUrl;
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas unavailable');
+        ctx.drawImage(img, 0, 0);
+        dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      }
+      const probe = new Image();
+      await new Promise<void>((resolve, reject) => {
+        probe.onload = () => resolve();
+        probe.onerror = () => reject(new Error('Invalid image data'));
+        probe.src = dataUrl;
+      });
+      addImageLayer(
+        dataUrl,
+        `${item.title} · ${item.author}`,
+        probe.naturalWidth || item.width,
+        probe.naturalHeight || item.height
+      );
+      notify.success('Placed stock photo', item.title);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Could not place stock image';
+      setError(msg);
+      notify.error('Stock place failed', msg);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const placeCatalog = async (item: CatalogItem) => {
     setBusyId(item.id);
     try {
@@ -218,7 +291,7 @@ export const AssetsPanel: React.FC = () => {
   };
 
   const runSearch = () => {
-    if (tab === 'workspace') return;
+    if (tab === 'workspace' || tab === 'stock') return;
     // Avatars: seed hits DiceBear API. Others: Fuse already filters; Go refreshes upstream.
     void refreshCatalog(tab, query);
   };
@@ -248,7 +321,7 @@ export const AssetsPanel: React.FC = () => {
       <div
         role="tablist"
         aria-label="Asset sources"
-        className="assets-panel__tabs grid grid-cols-2 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-toolbar)] p-2"
+        className="assets-panel__tabs grid grid-cols-2 sm:grid-cols-3 gap-1 border-b border-[var(--border-subtle)] bg-[var(--bg-toolbar)] p-2"
       >
         {TABS.map(({ id, label, Icon }) => {
           const active = tab === id;
@@ -287,7 +360,26 @@ export const AssetsPanel: React.FC = () => {
         </div>
       )}
 
-      {tab !== 'workspace' && (
+      {tab === 'stock' && (
+        <div className="flex gap-1.5 border-b border-[var(--border-subtle)] px-2 py-1.5">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              size={12}
+              className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-faint)]"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={stockQuery}
+              onChange={(e) => setStockQuery(e.target.value)}
+              placeholder="Search stock photos…"
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] py-1.5 pl-7 pr-2 text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+            />
+          </div>
+        </div>
+      )}
+
+      {tab !== 'workspace' && tab !== 'stock' && (
         <div className="flex gap-1.5 border-b border-[var(--border-subtle)] px-2 py-1.5">
           <input
             type="search"
@@ -423,7 +515,45 @@ export const AssetsPanel: React.FC = () => {
           </div>
         )}
 
-        {tab !== 'workspace' && !loading && visibleCatalog.length === 0 && !error && (
+        {tab === 'stock' && !loading && stockItems.length === 0 && !error && (
+          <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/40 px-3 py-8 text-center">
+            <p className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
+              No stock results
+            </p>
+            <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+              Try another search — Openverse works without API keys.
+            </p>
+          </div>
+        )}
+
+        {tab === 'stock' && stockItems.length > 0 && (
+          <div className="grid grid-cols-2 gap-2">
+            {stockItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={busyId === item.id}
+                onClick={() => void placeStock(item)}
+                className="group overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-left transition-colors hover:border-[var(--accent)]/40 disabled:opacity-60"
+              >
+                <img
+                  src={item.thumbUrl}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-square w-full object-cover"
+                />
+                <div className="px-1.5 py-1">
+                  <p className="truncate text-[10px] text-[var(--text-primary)]">{item.title}</p>
+                  <p className="truncate font-mono-ui text-[8px] text-[var(--text-muted)]">
+                    {item.provider} · {item.author}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab !== 'workspace' && tab !== 'stock' && !loading && visibleCatalog.length === 0 && !error && (
           <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)]/40 px-3 py-8 text-center">
             <p className="font-display text-[13px] font-semibold text-[var(--text-primary)]">
               Nothing matched
@@ -434,7 +564,7 @@ export const AssetsPanel: React.FC = () => {
           </div>
         )}
 
-        {tab !== 'workspace' && visibleCatalog.length > 0 && (
+        {tab !== 'workspace' && tab !== 'stock' && visibleCatalog.length > 0 && (
           <div className="grid grid-cols-2 gap-2">
             {visibleCatalog.map((item) => (
               <button
@@ -470,7 +600,9 @@ export const AssetsPanel: React.FC = () => {
       <div className="border-t border-[var(--border-subtle)] px-3 py-1.5 font-mono-ui text-[9px] text-[var(--text-muted)]">
         {tab === 'workspace'
           ? `${assets.length} asset${assets.length === 1 ? '' : 's'} · workspace scoped`
-          : `${visibleCatalog.length}/${catalog.length} · ${catalogSource || tab} · click to place`}
+          : tab === 'stock'
+            ? `${stockItems.length} hit${stockItems.length === 1 ? '' : 's'} · stock search`
+            : `${visibleCatalog.length}/${catalog.length} · ${catalogSource || tab} · click to place`}
       </div>
     </div>
   );

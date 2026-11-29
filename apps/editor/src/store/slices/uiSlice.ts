@@ -1,5 +1,13 @@
 import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
+import type { ClassicFilterKind } from '@photoshop-lite/editor-core';
+
+export type ClassicFilterModalState = {
+  open: boolean;
+  kind: ClassicFilterKind | null;
+  /** When set, OK updates this smart-filter entry instead of baking/adding. */
+  editSmartFilterId?: string | null;
+};
 
 export interface UISlice {
   isExportModalOpen: boolean;
@@ -17,6 +25,7 @@ export interface UISlice {
   isFillModalOpen: boolean;
   isColorRangeModalOpen: boolean;
   isSelectAndMaskModalOpen: boolean;
+  classicFilterModal: ClassicFilterModalState;
   setExportModalOpen: (open: boolean) => void;
   setSettingsModalOpen: (open: boolean) => void;
   setNewCanvasModalOpen: (open: boolean) => void;
@@ -31,6 +40,8 @@ export interface UISlice {
   setColorRangeModalOpen: (open: boolean) => void;
   setSelectAndMaskModalOpen: (open: boolean) => void;
   setBeforeAfterOpen: (open: boolean) => void;
+  openClassicFilterModal: (kind: ClassicFilterKind, editSmartFilterId?: string) => void;
+  closeClassicFilterModal: () => void;
   setSecondaryColor: (color: string) => void;
   swapBrushColors: () => void;
   resetBrushColors: () => void;
@@ -54,6 +65,8 @@ export const createUISlice: StateCreator<EditorStore, [], [], UISlice> = (set, g
   isColorRangeModalOpen: false,
 
   isSelectAndMaskModalOpen: false,
+
+  classicFilterModal: { open: false, kind: null, editSmartFilterId: null },
 
   isShortcutsModalOpen: false,
 
@@ -92,6 +105,18 @@ export const createUISlice: StateCreator<EditorStore, [], [], UISlice> = (set, g
   setColorRangeModalOpen: (open) => set({ isColorRangeModalOpen: open }),
 
   setSelectAndMaskModalOpen: (open) => set({ isSelectAndMaskModalOpen: open }),
+
+  openClassicFilterModal: (kind, editSmartFilterId) =>
+    set({
+      classicFilterModal: {
+        open: true,
+        kind,
+        editSmartFilterId: editSmartFilterId ?? null,
+      },
+    }),
+
+  closeClassicFilterModal: () =>
+    set({ classicFilterModal: { open: false, kind: null, editSmartFilterId: null } }),
 
   setBeforeAfterOpen: (open) => set({ isBeforeAfterOpen: open }),
 

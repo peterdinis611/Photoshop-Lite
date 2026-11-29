@@ -14,8 +14,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@photoshop-lite/shared-types": "0.0.1",
+    "@huggingface/transformers": "^4.3.2",
+    "@imgly/background-removal": "^1.7.0",
     "@photoshop-lite/editor-core": "0.0.1",
-    "@imgly/background-removal": "^1.7.0"
+    "@photoshop-lite/shared-types": "0.0.1"
   }
 }

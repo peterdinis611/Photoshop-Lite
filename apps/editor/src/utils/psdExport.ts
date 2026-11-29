@@ -1,5 +1,11 @@
-import type { Layer, Psd } from 'ag-psd';
-import type { BlendMode, EditorLayer, ImageLayer, TextLayer } from '../types/editor';
+import type { Layer, Psd, Color } from 'ag-psd';
+import type {
+  AdjustmentLayer,
+  BlendMode,
+  EditorLayer,
+  ImageLayer,
+  TextLayer,
+} from '../types/editor';
 
 async function loadAgPsd() {
   return import('ag-psd');
@@ -36,6 +42,19 @@ const OUR_BLEND_TO_PSD: Partial<Record<BlendMode, string>> = {
   difference: 'difference',
   exclusion: 'exclusion',
 };
+
+function hexToRgb(hex: string): Color {
+  const h = hex.replace('#', '');
+  const full =
+    h.length === 3
+      ? h
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : h.padEnd(6, '0');
+  const n = parseInt(full.slice(0, 6), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
 
 async function imageLayerToCanvas(layer: ImageLayer): Promise<HTMLCanvasElement> {
   const img = new Image();
@@ -95,6 +114,82 @@ async function maskCanvasFromSrc(src: string): Promise<HTMLCanvasElement | null>
   return canvas;
 }
 
+function adjustmentToPsd(layer: AdjustmentLayer): Layer['adjustment'] {
+  const a = layer.adjustments;
+  switch (layer.kind) {
+    case 'brightness':
+    case 'contrast':
+      return {
+        type: 'brightness/contrast',
+        brightness: a.brightness ?? 0,
+        contrast: a.contrast ?? 0,
+      };
+    case 'levels':
+      return {
+        type: 'levels',
+        channels: a.levels
+          ? [
+              {
+                shadowInput: a.levels.inBlack ?? 0,
+                highlightInput: a.levels.inWhite ?? 255,
+                shadowOutput: a.levels.outBlack ?? 0,
+                highlightOutput: a.levels.outWhite ?? 255,
+                midtoneInput: a.levels.inGamma ?? 1,
+              },
+            ]
+          : undefined,
+      };
+    case 'curves':
+      return {
+        type: 'curves',
+        channels: [
+          (a.curves?.rgb || []).map((p) => ({ input: p.x, output: p.y })),
+        ],
+      };
+    case 'hueSaturation':
+      return {
+        type: 'hue/saturation',
+        master: {
+          hue: a.hue ?? 0,
+          saturation: a.saturation ?? 0,
+          lightness: 0,
+        },
+      };
+    case 'invert':
+      return { type: 'invert' };
+    case 'grayscale':
+      return { type: 'black & white' };
+    case 'photoFilter':
+      return {
+        type: 'photo filter',
+        color: hexToRgb(layer.photoFilterColor || '#e8a54b'),
+        density: Math.round((layer.photoFilterDensity ?? 0.35) * 100),
+        preserveLuminosity: layer.photoFilterPreserveLuminosity ?? true,
+      };
+    case 'gradientMap': {
+      const stops = layer.gradientMapStops || [
+        { offset: 0, color: '#000000' },
+        { offset: 1, color: '#ffffff' },
+      ];
+      return {
+        type: 'gradient map',
+        gradientType: 'solid',
+        colorStops: stops.map((s) => ({
+          color: hexToRgb(s.color),
+          location: Math.round(s.offset * 4096),
+          midpoint: 50,
+        })),
+        opacityStops: [
+          { opacity: 100, location: 0, midpoint: 50 },
+          { opacity: 100, location: 4096, midpoint: 50 },
+        ],
+      };
+    }
+    default:
+      return { type: 'invert' };
+  }
+}
+
 async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
   if (layer.type === 'image') {
     const canvas = await imageLayerToCanvas(layer);
@@ -104,7 +199,7 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
       top: Math.round(layer.y),
       right: Math.round(layer.x + canvas.width),
       bottom: Math.round(layer.y + canvas.height),
-      opacity: Math.round(Math.max(0, Math.min(1, layer.opacity)) * 255),
+      opacity: Math.max(0, Math.min(1, layer.opacity)),
       hidden: !layer.visible,
       blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
       canvas,
@@ -117,20 +212,51 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
     }
     return node;
   }
+
   if (layer.type === 'text') {
     const canvas = textLayerToCanvas(layer);
+    const fontName = (layer.fontFamily || 'SourceSans3').replace(/\s+/g, '') + 'MT';
     return {
       name: layer.name,
       left: Math.round(layer.x),
       top: Math.round(layer.y),
       right: Math.round(layer.x + canvas.width),
       bottom: Math.round(layer.y + canvas.height),
-      opacity: Math.round(Math.max(0, Math.min(1, layer.opacity)) * 255),
+      opacity: Math.max(0, Math.min(1, layer.opacity)),
       hidden: !layer.visible,
       blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
+      // Raster preview so hosts without type engine still see something
       canvas,
+      text: {
+        text: layer.text,
+        transform: [1, 0, 0, 1, Math.round(layer.x), Math.round(layer.y)],
+        style: {
+          font: { name: fontName },
+          fontSize: layer.fontSize,
+          fillColor: hexToRgb(layer.fill || '#000000'),
+        },
+        paragraphStyle: {
+          justification:
+            layer.align === 'center' ? 'center' : layer.align === 'right' ? 'right' : 'left',
+        },
+      },
     };
   }
+
+  if (layer.type === 'adjustment') {
+    return {
+      name: layer.name,
+      left: 0,
+      top: 0,
+      right: Math.round(layer.width),
+      bottom: Math.round(layer.height),
+      opacity: Math.max(0, Math.min(1, layer.opacity)),
+      hidden: !layer.visible,
+      blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
+      adjustment: adjustmentToPsd(layer),
+    };
+  }
+
   return null;
 }
 
@@ -138,7 +264,6 @@ async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | n
   const siblings = layers.filter(
     (l) =>
       (l.parentGroupId ?? null) === parentGroupId &&
-      l.type !== 'adjustment' &&
       l.type !== 'drawing' &&
       l.type !== 'shape' &&
       l.type !== 'path' &&
@@ -151,7 +276,7 @@ async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | n
       const nested = await buildPsdChildren(layers, layer.id);
       children.push({
         name: layer.name,
-        opacity: Math.round(Math.max(0, Math.min(1, layer.opacity)) * 255),
+        opacity: Math.max(0, Math.min(1, layer.opacity)),
         hidden: !layer.visible,
         children: nested,
       });
@@ -164,8 +289,8 @@ async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | n
 }
 
 /**
- * Partial PSD export: rasterized image + text layers, folders for groups, layer masks when present.
- * Shape/drawing/adjustment layers are omitted — label in File menu stays honest.
+ * PSD export: image + editable text + adjustment descriptors + group folders + masks.
+ * Shape/drawing/path/gradient/lottie still omitted.
  */
 export async function exportPsdPartial(options: {
   title: string;

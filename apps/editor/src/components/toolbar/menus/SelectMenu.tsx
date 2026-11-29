@@ -1,5 +1,5 @@
 import React from 'react';
-import { Square, SquareDashed, PenTool, PaintBucket, Save, FolderOpen } from 'pulsoicon-react';
+import { Square, SquareDashed, PenTool, PaintBucket, Save, FolderOpen, VenetianMask } from 'pulsoicon-react';
 import { useEditorStore } from '../../../store/editorStore';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
@@ -25,6 +25,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
     saveSelectionAsChannel,
     loadSelectionFromChannel,
     savedSelections,
+    applySelectionToLayerMask,
   } = useEditorStore();
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId);
@@ -118,6 +119,15 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
         }}
       >
         <PaintBucket size={13} /> Generative Fill…
+      </Item>
+      <Item
+        disabled={!marqueeSelection || selectedLayer?.type !== 'image'}
+        onClick={() => {
+          void applySelectionToLayerMask();
+          onClose();
+        }}
+      >
+        <VenetianMask size={13} /> Apply Selection as Mask
       </Item>
       <Item
         disabled={!marqueeSelection}

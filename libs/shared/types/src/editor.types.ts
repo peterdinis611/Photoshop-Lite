@@ -152,6 +152,8 @@ export interface SmartFilter {
     | 'emboss';
   enabled: boolean;
   params?: Record<string, number>;
+  /** Blend strength of this filter over the previous stack result (0–1). Default 1. */
+  opacity?: number;
 }
 
 export type TextWarpStyle =

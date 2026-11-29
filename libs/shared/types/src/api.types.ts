@@ -1,8 +1,16 @@
+export interface WorkspaceQuotaLimitsDto {
+  maxProjects: number;
+  maxAssets: number;
+  maxBytes: number;
+}
+
 export interface HealthCheckResponse {
   status: 'ok' | 'error';
   service: string;
   version: string;
   timestamp: string;
+  /** Soft workspace caps enforced by the API */
+  workspaceLimits?: WorkspaceQuotaLimitsDto;
   /** Server has REPLICATE_API_TOKEN — cloud Lab jobs can run without a client key */
   replicateConfigured?: boolean;
   /** Server has REMOVE_BG_API_KEY */
