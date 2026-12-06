@@ -57,6 +57,10 @@ const CROSSHAIR_TOOLS = new Set<string>([
   'shape',
   'pen',
   'historyBrush',
+  'smudge',
+  'mixer',
+  'subjectSelect',
+  'objectSelect',
 ]);
 
 const CONTENT_HIT_TOOLS = new Set<string>(['select']);

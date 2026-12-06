@@ -9,6 +9,8 @@ import type { ActionsSlice } from './slices/actionsSlice';
 import type { AISlice } from './slices/aiSlice';
 import type { ProjectSlice } from './slices/projectSlice';
 import type { UISlice } from './slices/uiSlice';
+import type { CompsSlice } from './slices/compsSlice';
+import type { PluginsSlice } from './slices/pluginsSlice';
 
 /** Full editor store shape: intersection of every domain slice. */
 export type EditorStore =
@@ -22,7 +24,9 @@ export type EditorStore =
   & ActionsSlice
   & AISlice
   & ProjectSlice
-  & UISlice;
+  & UISlice
+  & CompsSlice
+  & PluginsSlice;
 
 /** Backwards-compatible alias for the previous monolithic state type name. */
 export type EditorState = EditorStore;

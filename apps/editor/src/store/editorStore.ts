@@ -11,6 +11,8 @@ import { createActionsSlice } from './slices/actionsSlice';
 import { createAISlice } from './slices/aiSlice';
 import { createProjectSlice } from './slices/projectSlice';
 import { createUISlice } from './slices/uiSlice';
+import { createCompsSlice } from './slices/compsSlice';
+import { createPluginsSlice } from './slices/pluginsSlice';
 
 export type { EditorStore, EditorState } from './types';
 
@@ -26,4 +28,6 @@ export const useEditorStore = create<EditorStore>()((...a) => ({
   ...createAISlice(...a),
   ...createProjectSlice(...a),
   ...createUISlice(...a),
+  ...createCompsSlice(...a),
+  ...createPluginsSlice(...a),
 }));

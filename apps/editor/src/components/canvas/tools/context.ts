@@ -32,6 +32,9 @@ export function createToolSession(): ToolSession {
     cloning: false,
     spotHealing: false,
     blurring: false,
+    smudging: false,
+    smudgeLast: null,
+    smudgeStrokeStarted: false,
 
     healStroke: null,
     healPreview: null,

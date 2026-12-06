@@ -28,7 +28,11 @@ export type ToolType =
   | 'patch'
   | 'liquify'
   | 'transform'
-  | 'historyBrush';
+  | 'historyBrush'
+  | 'smudge'
+  | 'mixer'
+  | 'subjectSelect'
+  | 'objectSelect';
 
 export type ShapeType =
   | 'rectangle'
@@ -210,6 +214,10 @@ export interface ImageLayer extends BaseLayer {
   smartObjectInstanceId?: string;
   /** Smart Filters stack — re-baked from smartObjectSrc / originalSrc */
   smartFilters?: SmartFilter[];
+  /** Camera Raw–like non-destructive grade (smart objects prefer this). */
+  cameraRaw?: CameraRawSettings;
+  /** When true, this SO instance is place-linked (shared smartObjectInstanceId). */
+  placeLinked?: boolean;
 }
 
 /** Bodymovin / Lottie animation layer (JSON or unpacked .lottie). */
@@ -399,6 +407,12 @@ export interface BrushSettings {
   opacityJitter?: number;
   /** Spacing as fraction of brush size (0.05–2) */
   spacing?: number;
+  /** Scatter / spray amount 0–1 */
+  scatter?: number;
+  /** Optional texture tip (PNG data URL) — stamped with brush alpha */
+  textureSrc?: string | null;
+  /** Mixer blend 0–1 when using mixer tool */
+  mixAmount?: number;
 }
 
 export interface BrushPreset {
@@ -464,6 +478,61 @@ export interface EditorAction {
   name: string;
   steps: EditorActionStep[];
 }
+
+/** Saved visibility / position snapshot of the layer stack. */
+export interface LayerComp {
+  id: string;
+  name: string;
+  createdAt: string;
+  layers: Array<{
+    id: string;
+    visible: boolean;
+    opacity: number;
+    x: number;
+    y: number;
+    scaleX: number;
+    scaleY: number;
+    rotation: number;
+  }>;
+}
+
+/** Timeline frame = which layers are visible for GIF/WebM export. */
+export interface TimelineFrame {
+  id: string;
+  name: string;
+  durationMs: number;
+  visibleLayerIds: string[];
+}
+
+export interface CameraRawSettings {
+  exposure: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  whites: number;
+  blacks: number;
+  temperature: number;
+  tint: number;
+  vibrance: number;
+  saturation: number;
+  clarity: number;
+  sharpness: number;
+}
+
+export const DEFAULT_CAMERA_RAW: CameraRawSettings = {
+  exposure: 0,
+  contrast: 0,
+  highlights: 0,
+  shadows: 0,
+  whites: 0,
+  blacks: 0,
+  temperature: 0,
+  tint: 0,
+  vibrance: 0,
+  saturation: 0,
+  clarity: 0,
+  sharpness: 0,
+};
 
 export type TransformMode =
   | 'free'
@@ -564,7 +633,7 @@ export interface AIStatus {
 }
 
 export interface ExportOptions {
-  format: 'png' | 'jpeg' | 'webp';
+  format: 'png' | 'jpeg' | 'webp' | 'avif' | 'svg' | 'tiff' | 'pdf';
   quality: number; // 0.1 to 1.0
   scale: number; // 1, 2, 0.5
   transparentBackground: boolean;
@@ -588,4 +657,6 @@ export interface ProjectFileData {
   artboards?: Artboard[];
   activeArtboardId?: string | null;
   actions?: EditorAction[];
+  layerComps?: LayerComp[];
+  timelineFrames?: TimelineFrame[];
 }

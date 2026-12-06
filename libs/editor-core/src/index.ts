@@ -156,3 +156,18 @@ export type { CompressFormat, CompressOptions, CompressResult } from './imageCom
 
 export { COLORIZE_PRESETS, colorizeImageSource } from './imageColorize';
 export type { ColorizePreset, ColorizePresetMeta } from './imageColorize';
+
+export { applySmudgeStrokeToImage, mixColorFromHex } from './smudge';
+export type { SmudgeOptions } from './smudge';
+
+export { contentAwareFillSelection } from './contentAwareFill';
+
+export { frequencySeparate } from './frequencySeparation';
+export type { FrequencySeparationResult } from './frequencySeparation';
+
+export {
+  booleanFlatPaths,
+  svgPathToFlat,
+  flatPathToSvg,
+} from './pathBoolean';
+export type { BooleanOp, FlatPath } from './pathBoolean';

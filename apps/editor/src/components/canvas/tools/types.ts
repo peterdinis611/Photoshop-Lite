@@ -102,6 +102,9 @@ export interface ToolSession {
   cloning: boolean;
   spotHealing: boolean;
   blurring: boolean;
+  smudging: boolean;
+  smudgeLast: Point | null;
+  smudgeStrokeStarted: boolean;
 
   // Healing brush + patch
   healStroke: HealStroke | null;

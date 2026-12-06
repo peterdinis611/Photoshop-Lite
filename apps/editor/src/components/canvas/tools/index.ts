@@ -25,6 +25,8 @@ import { shapeTool } from './shapeTool';
 import { textTool } from './textTool';
 import { toneBrushTool } from './toneBrushTool';
 import { transformTool } from './transformTool';
+import { smudgeTool } from './smudgeTool';
+import { subjectSelectTool } from './subjectSelectTool';
 
 const TOOLS = [
   selectTool,
@@ -36,7 +38,9 @@ const TOOLS = [
   toneBrushTool,
   liquifyTool,
   blurTool,
+  smudgeTool,
   brushTool,
+  subjectSelectTool,
   spotHealingTool,
   cloneStampTool,
   healingBrushTool,
