@@ -60,6 +60,9 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
     ungroupLayer,
     alignSelectedLayers,
     setVectorMaskFromPath,
+    placeLinkedSmartObject,
+    frequencySeparateSelected,
+    saveLayerComp,
   } = useEditorStore();
   const { layers, selectedLayerId, selectedLayer, isImageSelected } = useMenuActions(onClose);
 
@@ -209,6 +212,34 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
       </Item>
       <Item disabled={!isSmartObject} onClick={onReplaceSmartObject}>
         <Replace size={13} /> Replace Contents…
+      </Item>
+      <Item
+        disabled={!isSmartObject}
+        onClick={() => {
+          placeLinkedSmartObject();
+          onClose();
+        }}
+      >
+        <Copy size={13} /> Place Linked Instance
+      </Item>
+      <Sep />
+      <Label>Retouch</Label>
+      <Item
+        disabled={!isImageSelected}
+        onClick={() => {
+          void frequencySeparateSelected(8);
+          onClose();
+        }}
+      >
+        <Layers2 size={13} /> Frequency Separation
+      </Item>
+      <Item
+        onClick={() => {
+          saveLayerComp();
+          onClose();
+        }}
+      >
+        <Frame size={13} /> New Layer Comp
       </Item>
       <Sep />
       <Label>Artboards</Label>

@@ -90,7 +90,16 @@ export const brushTool: ToolHandler = {
     let opacity = brushSettings.opacity;
     if (jitter > 0) size *= 1 + (Math.random() * 2 - 1) * jitter;
     if (opJitter > 0) opacity *= 1 + (Math.random() * 2 - 1) * opJitter;
-    const newPoints = [...pts, point.x, point.y];
+    // Scatter: jitter the stamp point within ±size·scatter around the cursor
+    const scatter = brushSettings.scatter ?? 0;
+    let px = point.x;
+    let py = point.y;
+    if (scatter > 0) {
+      const radius = brushSettings.size * scatter;
+      px += (Math.random() * 2 - 1) * radius;
+      py += (Math.random() * 2 - 1) * radius;
+    }
+    const newPoints = [...pts, px, py];
     session.brushStroke.points = newPoints;
     session.brushStroke.size = Math.max(1, size);
     session.brushStroke.opacity = Math.max(0.05, Math.min(1, opacity));

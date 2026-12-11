@@ -18,7 +18,7 @@ export async function frequencySeparate(
 ): Promise<FrequencySeparationResult> {
   const loaded = await loadImageToCanvas(src, 'frequency separation');
   if (!loaded) throw new Error('Could not load image for frequency separation');
-  const { canvas, ctx, width, height } = loaded;
+  const { ctx, width, height } = loaded;
   const original = ctx.getImageData(0, 0, width, height);
   const low = ctx.getImageData(0, 0, width, height);
   const r = Math.max(1, Math.min(40, Math.round(radius)));

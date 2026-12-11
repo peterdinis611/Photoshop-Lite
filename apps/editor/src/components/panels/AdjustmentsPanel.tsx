@@ -18,11 +18,13 @@ import {
   WandSparkles,
   Plus,
   Trash2,
+  Camera,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { FILTER_PRESETS, DEFAULT_ADJUSTMENTS } from '../../utils/filterHelpers';
 import { ImageAdjustments } from '../../types/editor';
-import type { AdjustmentLayer, CurvePoint, GradientMapStop } from '../../types/editor';
+import type { AdjustmentLayer, CameraRawSettings, CurvePoint, GradientMapStop } from '../../types/editor';
+import { DEFAULT_CAMERA_RAW } from '@photoshop-lite/shared-types';
 import { DEFAULT_CURVES, DEFAULT_LEVELS } from '@photoshop-lite/editor-core';
 import { CurvesEditor } from './CurvesEditor';
 import { REVIVE_MODES, type ReviveMode } from '../../utils/photoRevive';
@@ -69,6 +71,8 @@ export const AdjustmentsPanel: React.FC = () => {
     addImageLayer,
     aiStatus,
     updateLayer,
+    updateCameraRaw,
+    resetCameraRaw,
   } = useEditorStore();
 
   const [quickMode, setQuickMode] = useState<ReviveMode>('natural');
@@ -385,6 +389,50 @@ export const AdjustmentsPanel: React.FC = () => {
           {aiStatus.isProcessing && aiStatus.action === 'cleanup' ? 'Cleaning…' : 'Clean'}
         </button>
       </ToneSection>
+
+      {selectedLayer.type === 'image' && selectedLayer.smartObject && (
+        <ToneSection
+          id="camera-raw"
+          title="Camera Raw"
+          icon={<Camera size={13} />}
+          badge="Smart Object"
+          defaultOpen
+        >
+          <div className="flex flex-col gap-2">
+            {(
+              [
+                ['exposure', 'Exposure'],
+                ['contrast', 'Contrast'],
+                ['highlights', 'Highlights'],
+                ['shadows', 'Shadows'],
+                ['whites', 'Whites'],
+                ['blacks', 'Blacks'],
+                ['temperature', 'Temp'],
+                ['tint', 'Tint'],
+                ['vibrance', 'Vibrance'],
+                ['saturation', 'Saturation'],
+                ['clarity', 'Clarity'],
+                ['sharpness', 'Sharpness'],
+              ] as [keyof CameraRawSettings, string][]
+            ).map(([key, label]) => (
+              <SliderRow
+                key={key}
+                label={label}
+                min={key === 'sharpness' ? 0 : -100}
+                value={(selectedLayer.cameraRaw ?? DEFAULT_CAMERA_RAW)[key]}
+                onChange={(v) => updateCameraRaw(selectedLayer.id, { [key]: v })}
+              />
+            ))}
+            <button
+              type="button"
+              onClick={() => resetCameraRaw(selectedLayer.id)}
+              className="self-start text-[10px] font-semibold text-[var(--accent-hot)] cursor-pointer hover:underline"
+            >
+              Reset Camera Raw
+            </button>
+          </div>
+        </ToneSection>
+      )}
 
       <ToneSection id="presets" title="Presets" icon={<Palette size={13} />} defaultOpen>
         <div className="grid grid-cols-2 gap-1.5">

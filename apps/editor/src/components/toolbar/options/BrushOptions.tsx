@@ -12,7 +12,9 @@ interface BrushOptionsProps {
     | 'fill'
     | 'blur'
     | 'refineBrush'
-    | 'historyBrush';
+    | 'historyBrush'
+    | 'smudge'
+    | 'mixer';
 }
 
 /** Brush / eraser / clone / spot healing, plus paint-bucket, blur, refine-edge, history brush. */
@@ -88,6 +90,58 @@ export const BrushOptions: React.FC<BrushOptionsProps> = ({ tool }) => {
     );
   }
 
+  if (tool === 'smudge' || tool === 'mixer') {
+    return (
+      <div className="flex items-center gap-3 flex-wrap">
+        <SizeOpt
+          label="Size"
+          value={brushSettings.size}
+          min={4}
+          max={150}
+          unit="px"
+          onCommit={(size) => updateBrushSettings({ size })}
+          widthClass="w-24"
+        />
+        <SizeOpt
+          label="Strength"
+          value={brushSettings.opacity}
+          min={0.05}
+          max={1}
+          step={0.05}
+          onCommit={(opacity) => updateBrushSettings({ opacity })}
+        />
+        <SizeOpt
+          label="Hardness"
+          value={brushSettings.hardness}
+          min={0}
+          max={1}
+          step={0.05}
+          onCommit={(hardness) => updateBrushSettings({ hardness })}
+        />
+        {tool === 'mixer' && (
+          <>
+            <ColorOpt
+              label="Color"
+              value={brushSettings.color}
+              onChange={(color) => updateBrushSettings({ color })}
+            />
+            <SizeOpt
+              label="Mix"
+              value={brushSettings.mixAmount ?? 0.35}
+              min={0}
+              max={1}
+              step={0.05}
+              onCommit={(mixAmount) => updateBrushSettings({ mixAmount })}
+            />
+          </>
+        )}
+        <OptHint>
+          {tool === 'mixer' ? 'Drag to blend paint into pixels' : 'Drag to push pixels'}
+        </OptHint>
+      </div>
+    );
+  }
+
   if (tool === 'refineBrush') {
     return (
       <div className="flex items-center gap-3">
@@ -139,6 +193,32 @@ export const BrushOptions: React.FC<BrushOptionsProps> = ({ tool }) => {
 
   const jitterSliders = tool === 'brush' && (
     <>
+      <SizeOpt
+        label="Scatter"
+        value={brushSettings.scatter ?? 0}
+        min={0}
+        max={1}
+        step={0.05}
+        onCommit={(scatter) => updateBrushSettings({ scatter })}
+      />
+      <SizeOpt
+        label="Mix"
+        value={brushSettings.mixAmount ?? 0.35}
+        min={0}
+        max={1}
+        step={0.05}
+        onCommit={(mixAmount) => updateBrushSettings({ mixAmount })}
+      />
+      {brushSettings.textureSrc && (
+        <button
+          type="button"
+          onClick={() => updateBrushSettings({ textureSrc: null })}
+          className="shrink-0 text-[10px] font-semibold text-[var(--accent-hot)] cursor-pointer hover:underline"
+          title="Remove texture tip"
+        >
+          Texture ✕
+        </button>
+      )}
       <SizeOpt
         label="Sz jitter"
         value={brushSettings.sizeJitter ?? 0}

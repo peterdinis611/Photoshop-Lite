@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, PaintBucket, Sparkles } from 'pulsoicon-react';
-import { fillImageRect } from '@photoshop-lite/editor-core';
+import { contentAwareFillSelection, fillImageRect } from '@photoshop-lite/editor-core';
 import { useEditorStore } from '../../store/editorStore';
 import { notify } from '../../utils/notify';
 
@@ -10,7 +10,8 @@ type FillContents =
   | 'black'
   | 'white'
   | 'generative-fill'
-  | 'generative-remove';
+  | 'generative-remove'
+  | 'content-aware';
 
 export const FillModal: React.FC = () => {
   const open = useEditorStore((s) => s.isFillModalOpen);
@@ -18,6 +19,7 @@ export const FillModal: React.FC = () => {
   const brushColor = useEditorStore((s) => s.brushSettings.color);
   const secondaryColor = useEditorStore((s) => s.secondaryColor);
   const marqueeSelection = useEditorStore((s) => s.marqueeSelection);
+  const recordActionStep = useEditorStore((s) => s.recordActionStep);
   const layers = useEditorStore((s) => s.layers);
   const selectedLayerId = useEditorStore((s) => s.selectedLayerId);
   const updateLayer = useEditorStore((s) => s.updateLayer);
@@ -33,7 +35,10 @@ export const FillModal: React.FC = () => {
 
   const layer = layers.find((l) => l.id === selectedLayerId);
   const canFill = layer?.type === 'image' && Boolean(marqueeSelection);
-  const isGenerative = contents === 'generative-fill' || contents === 'generative-remove';
+  const isGenerative =
+    contents === 'generative-fill' ||
+    contents === 'generative-remove' ||
+    contents === 'content-aware';
 
   const resolveColor = (): string => {
     switch (contents) {
@@ -67,6 +72,21 @@ export const FillModal: React.FC = () => {
           prompt: prompt.trim() || undefined,
         });
         notify.success(prompt.trim() ? 'Generative fill applied' : 'Selection inpainted');
+        setOpen(false);
+        return;
+      }
+      if (contents === 'content-aware') {
+        const next = await contentAwareFillSelection(
+          layer.src,
+          layer.x,
+          layer.y,
+          marqueeSelection,
+          { iterations: 2 }
+        );
+        commitHistory('Content-Aware Fill');
+        updateLayer(layer.id, { src: next });
+        recordActionStep('content-aware-fill', 'Content-Aware Fill', { id: layer.id });
+        notify.success('Content-aware fill applied');
         setOpen(false);
         return;
       }
@@ -123,6 +143,7 @@ export const FillModal: React.FC = () => {
             >
               <option value="generative-fill">Generative Fill (cloud inpaint)</option>
               <option value="generative-remove">Generative Remove (cloud)</option>
+              <option value="content-aware">Content-Aware Fill (local)</option>
               <option value="foreground">Foreground Color</option>
               <option value="background">Background Color</option>
               <option value="black">Black</option>
@@ -149,6 +170,13 @@ export const FillModal: React.FC = () => {
             <p className="flex items-start gap-2 text-[11px] text-[var(--text-faint)]">
               <Sparkles size={14} className="mt-0.5 shrink-0 text-[var(--accent-hot)]" />
               Removes the selection in place (object-remove). Not classic Content-Aware Fill.
+            </p>
+          )}
+
+          {contents === 'content-aware' && (
+            <p className="flex items-start gap-2 text-[11px] text-[var(--text-faint)]">
+              <Sparkles size={14} className="mt-0.5 shrink-0 text-[var(--accent-hot)]" />
+              Samples texture around the selection on-device — no API key needed.
             </p>
           )}
 

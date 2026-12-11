@@ -11,7 +11,10 @@ export const ActionsPanel: React.FC = () => {
     stopRecordingAction,
     playAction,
     deleteAction,
+    recordActionStep,
   } = useEditorStore();
+  const [exportFormat, setExportFormat] = useState('png');
+  const [exportScale, setExportScale] = useState(1);
   const [playingId, setPlayingId] = useState<string | null>(null);
 
   const handleStop = () => {
@@ -85,6 +88,59 @@ export const ActionsPanel: React.FC = () => {
               ))
             )}
           </ol>
+        </div>
+      )}
+
+      {isRecordingAction && (
+        <div className="px-3 py-2 border-b border-[var(--border-subtle)] flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+          <span className="font-mono-ui uppercase tracking-wide text-[var(--text-faint)]">Batch</span>
+          <select
+            value={exportFormat}
+            onChange={(e) => setExportFormat(e.target.value)}
+            aria-label="Export format"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1 py-0.5 uppercase"
+          >
+            {['png', 'jpeg', 'webp', 'svg', 'tiff', 'pdf'].map((f) => (
+              <option key={f} value={f}>{f}</option>
+            ))}
+          </select>
+          <select
+            value={exportScale}
+            onChange={(e) => setExportScale(Number(e.target.value))}
+            aria-label="Export scale"
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1 py-0.5"
+          >
+            {[0.5, 1, 2].map((v) => (
+              <option key={v} value={v}>{v}x</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            data-testid="actions-add-export"
+            onClick={() =>
+              recordActionStep('export-document', `Export ${exportFormat.toUpperCase()} ${exportScale}x`, {
+                format: exportFormat,
+                scale: exportScale,
+              })
+            }
+            className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            + Export step
+          </button>
+          <button
+            type="button"
+            onClick={() => recordActionStep('frequency-separate', 'Frequency Separation', { radius: 8 })}
+            className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            + Freq. sep
+          </button>
+          <button
+            type="button"
+            onClick={() => recordActionStep('save-layer-comp', 'Save Layer Comp', {})}
+            className="px-2 py-0.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-[var(--accent)]/50 hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            + Comp
+          </button>
         </div>
       )}
 

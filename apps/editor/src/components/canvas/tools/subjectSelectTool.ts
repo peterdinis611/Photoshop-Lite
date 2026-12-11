@@ -65,7 +65,7 @@ export const subjectSelectTool: ToolHandler = {
     }
   },
 
-  cursor: 'crosshair',
+  cursor: () => 'cursor-crosshair',
 };
 
 async function placeMaskOnDocument(

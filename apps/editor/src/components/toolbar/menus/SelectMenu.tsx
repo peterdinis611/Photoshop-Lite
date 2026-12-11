@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Square, SquareDashed, PenTool, PaintBucket, Save, FolderOpen, VenetianMask } from 'pulsoicon-react';
 import { useEditorStore } from '../../../store/editorStore';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
+import { flatPathToSvg, svgPathToFlat, type BooleanOp } from '@photoshop-lite/editor-core';
+import { flattenPathLayer } from '../../../store/helpers';
+import { downloadBlob } from '../../../utils/exportExtended';
+import { notify } from '../../../utils/notify';
 
 interface SelectMenuProps {
   onClose: () => void;
@@ -26,7 +30,10 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
     loadSelectionFromChannel,
     savedSelections,
     applySelectionToLayerMask,
+    booleanPaths,
+    addPathLayer,
   } = useEditorStore();
+  const svgInputRef = useRef<HTMLInputElement>(null);
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId);
 
@@ -36,6 +43,45 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
   ) => {
     if (!marqueeSelection) return;
     void modifyMarqueeSelection(op, amount);
+    onClose();
+  };
+
+  const pathCount = layers.filter((l) => l.type === 'path').length;
+  const canBoolean = selectedLayer?.type === 'path' && pathCount >= 2;
+
+  const runBoolean = (op: BooleanOp) => {
+    booleanPaths(op);
+    onClose();
+  };
+
+  const exportPathSvg = () => {
+    if (selectedLayer?.type !== 'path') return;
+    const flat = flattenPathLayer(selectedLayer, 24);
+    const d = flatPathToSvg(flat, selectedLayer.closed);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${useEditorStore.getState().canvasWidth}" height="${useEditorStore.getState().canvasHeight}"><path d="${d}" fill="${selectedLayer.closed ? selectedLayer.fill : 'none'}" stroke="${selectedLayer.stroke}" stroke-width="${selectedLayer.strokeWidth}"/></svg>`;
+    downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${selectedLayer.name.replace(/\s+/g, '-')}.svg`);
+    onClose();
+  };
+
+  const importPathSvg = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const doc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+      let n = 0;
+      doc.querySelectorAll('path').forEach((el) => {
+        const d = el.getAttribute('d') ?? '';
+        const flat = svgPathToFlat(d);
+        if (flat.length < 4) return;
+        const anchors = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) anchors.push({ x: flat[i], y: flat[i + 1] });
+        addPathLayer(anchors, /z\s*$/i.test(d.trim()));
+        n += 1;
+      });
+      if (n) notify.success(`Imported ${n} path${n === 1 ? '' : 's'} from SVG`);
+      else notify.error('No <path> elements found in SVG');
+    } catch (err) {
+      notify.error('SVG import failed', err instanceof Error ? err.message : undefined);
+    }
     onClose();
   };
 
@@ -168,6 +214,35 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
       >
         <PenTool size={13} /> Stroke Path
       </Item>
+      <Label>Combine Paths (with path below)</Label>
+      <Item disabled={!canBoolean} onClick={() => runBoolean('union')}>
+        Union
+      </Item>
+      <Item disabled={!canBoolean} onClick={() => runBoolean('intersect')}>
+        Intersect
+      </Item>
+      <Item disabled={!canBoolean} onClick={() => runBoolean('subtract')}>
+        Subtract
+      </Item>
+      <Item disabled={!canBoolean} onClick={() => runBoolean('exclude')}>
+        Exclude
+      </Item>
+      <Item disabled={selectedLayer?.type !== 'path'} onClick={exportPathSvg}>
+        <Save size={13} /> Export Path as SVG
+      </Item>
+      <Item onClick={() => svgInputRef.current?.click()}>
+        <FolderOpen size={13} /> Import SVG Paths…
+      </Item>
+      <input
+        ref={svgInputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="hidden"
+        onChange={(e) => {
+          void importPathSvg(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
     </MenuPanel>
   );
 };

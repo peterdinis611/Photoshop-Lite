@@ -48,6 +48,10 @@ const TOOL_LABEL: Record<ToolType, string> = {
   pen: 'Pen',
   hand: 'Hand',
   zoom: 'Zoom',
+  smudge: 'Smudge',
+  mixer: 'Mixer Brush',
+  subjectSelect: 'Select Subject',
+  objectSelect: 'Object Selection',
 };
 
 const renderToolOptions = (tool: ToolType): React.ReactNode => {
@@ -64,6 +68,9 @@ const renderToolOptions = (tool: ToolType): React.ReactNode => {
     case 'quickSelect':
     case 'wand':
       return <SelectionOptions tool={tool} />;
+    case 'subjectSelect':
+    case 'objectSelect':
+      return <DefaultOptions tool={tool} />;
     case 'brush':
     case 'eraser':
     case 'clone':
@@ -72,6 +79,8 @@ const renderToolOptions = (tool: ToolType): React.ReactNode => {
     case 'blur':
     case 'refineBrush':
     case 'historyBrush':
+    case 'smudge':
+    case 'mixer':
       return <BrushOptions tool={tool} />;
     case 'gradient':
       return <GradientOptions />;

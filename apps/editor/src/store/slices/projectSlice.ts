@@ -78,13 +78,31 @@ export const createProjectSlice: StateCreator<EditorStore, [], [], ProjectSlice>
   setProjectTitle: (title) => set({ projectTitle: title }),
 
   saveProject: () => {
-    const { projectTitle, canvasWidth, canvasHeight, backgroundColor, layers } = get();
+    const {
+      projectTitle,
+      canvasWidth,
+      canvasHeight,
+      backgroundColor,
+      layers,
+      guides,
+      artboards,
+      activeArtboardId,
+      actions,
+      layerComps,
+      timelineFrames,
+    } = get();
     const project = buildProjectFile({
       title: projectTitle || 'Untitled plate',
       canvasWidth,
       canvasHeight,
       backgroundColor,
       layers,
+      guides,
+      artboards,
+      activeArtboardId,
+      actions,
+      layerComps,
+      timelineFrames,
     });
     downloadProjectFile(project);
     void clearDraft();
@@ -114,6 +132,17 @@ export const createProjectSlice: StateCreator<EditorStore, [], [], ProjectSlice>
         rotation: 0,
       },
       activeTool: 'select',
+      ...(project.guides ? { guides: structuredClone(project.guides) } : { guides: [] }),
+      ...(project.artboards
+        ? { artboards: structuredClone(project.artboards) }
+        : { artboards: [] }),
+      activeArtboardId: project.activeArtboardId ?? null,
+      ...(project.actions ? { actions: structuredClone(project.actions) } : {}),
+      layerComps: project.layerComps ? structuredClone(project.layerComps) : [],
+      timelineFrames: project.timelineFrames
+        ? structuredClone(project.timelineFrames)
+        : [],
+      activeLayerCompId: null,
     });
   },
 

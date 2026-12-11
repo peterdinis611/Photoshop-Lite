@@ -40,6 +40,9 @@ import {
   Waves,
   Move3d,
   RotateCcw,
+  Brush,
+  Layers,
+  ScanSearch,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { ToolType, ShapeType } from '../../types/editor';
@@ -74,7 +77,7 @@ const QUICK_COLORS = ['#d4923a', '#ece8e1', '#0b0c0f', '#e85d5d', '#5ecf9a', '#5
 
 const LASSO_TOOLS: ToolType[] = ['lasso', 'polyLasso', 'magneticLasso'];
 const HEAL_TOOLS: ToolType[] = ['spotHealing', 'healing', 'patch'];
-const WAND_TOOLS: ToolType[] = ['wand', 'quickSelect'];
+const WAND_TOOLS: ToolType[] = ['wand', 'quickSelect', 'subjectSelect', 'objectSelect'];
 
 function FlyoutChevron() {
   return <ChevronRight size={9} className="absolute -right-0.5 -bottom-0.5 opacity-55" aria-hidden />;
@@ -158,7 +161,13 @@ export const ToolsPanel: React.FC = () => {
             shortcut: 'W',
             icon: (
               <span className="relative inline-flex">
-                {activeTool === 'quickSelect' ? <Sparkle size={17} /> : <WandSparkles size={17} />}
+                {activeTool === 'quickSelect' ? (
+                  <Sparkle size={17} />
+                ) : activeTool === 'subjectSelect' || activeTool === 'objectSelect' ? (
+                  <ScanSearch size={17} />
+                ) : (
+                  <WandSparkles size={17} />
+                )}
                 <FlyoutChevron />
               </span>
             ),
@@ -274,6 +283,18 @@ export const ToolsPanel: React.FC = () => {
             label: 'Clone Stamp',
             shortcut: 'S',
             icon: <Stamp size={17} />,
+          },
+          {
+            id: 'smudge',
+            label: 'Smudge',
+            shortcut: 'Shift+U',
+            icon: <Brush size={17} />,
+          },
+          {
+            id: 'mixer',
+            label: 'Mixer Brush',
+            shortcut: 'Shift+B',
+            icon: <Layers size={17} />,
           },
         ],
       },
@@ -696,6 +717,30 @@ export const ToolsPanel: React.FC = () => {
                 <Sparkle size={14} /> Quick Select
               </span>
               <span className="menu-item-hint">Shift+W</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTool('subjectSelect');
+                setShowWandMenu(false);
+              }}
+              className={`menu-item ${activeTool === 'subjectSelect' ? 'menu-item--active' : ''}`}
+            >
+              <span className="menu-item-label">
+                <ScanSearch size={14} /> Select Subject
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTool('objectSelect');
+                setShowWandMenu(false);
+              }}
+              className={`menu-item ${activeTool === 'objectSelect' ? 'menu-item--active' : ''}`}
+            >
+              <span className="menu-item-label">
+                <BoxSelect size={14} /> Object Selection
+              </span>
             </button>
           </AnimatedMenu>
 

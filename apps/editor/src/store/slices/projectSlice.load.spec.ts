@@ -12,6 +12,8 @@ import { createActionsSlice } from './actionsSlice';
 import { createAISlice } from './aiSlice';
 import { createProjectSlice } from './projectSlice';
 import { createUISlice } from './uiSlice';
+import { createCompsSlice } from './compsSlice';
+import { createPluginsSlice } from './pluginsSlice';
 
 vi.mock('@photoshop-lite/editor-konva', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@photoshop-lite/editor-konva')>();
@@ -40,6 +42,8 @@ function createTestStore() {
     ...createAISlice(...a),
     ...createProjectSlice(...a),
     ...createUISlice(...a),
+    ...createCompsSlice(...a),
+    ...createPluginsSlice(...a),
   }));
 }
 

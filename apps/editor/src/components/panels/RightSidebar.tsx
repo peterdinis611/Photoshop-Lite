@@ -1,5 +1,5 @@
 import React, { Activity, Suspense, lazy, startTransition, useEffect, useState, ViewTransition } from 'react';
-import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture } from 'pulsoicon-react';
+import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture, Layers2, Timer, Puzzle } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { DarkroomSpinner } from '../ui/DarkroomSpinner';
 
@@ -28,7 +28,28 @@ const ChannelsPanel = lazy(() =>
   import('./ChannelsPanel').then((m) => ({ default: m.ChannelsPanel }))
 );
 
-type TabType = 'layers' | 'adjustments' | 'ai' | 'styles' | 'history' | 'actions' | 'assets' | 'channels';
+const LayerCompsPanel = lazy(() =>
+  import('./LayerCompsPanel').then((m) => ({ default: m.LayerCompsPanel }))
+);
+const TimelinePanel = lazy(() =>
+  import('./TimelinePanel').then((m) => ({ default: m.TimelinePanel }))
+);
+const PluginsPanel = lazy(() =>
+  import('./PluginsPanel').then((m) => ({ default: m.PluginsPanel }))
+);
+
+type TabType =
+  | 'layers'
+  | 'adjustments'
+  | 'ai'
+  | 'styles'
+  | 'history'
+  | 'actions'
+  | 'assets'
+  | 'channels'
+  | 'comps'
+  | 'timeline'
+  | 'plugins';
 
 const STORAGE_KEY = 'px_sidebar_open';
 
@@ -47,6 +68,9 @@ const PANELS: { id: TabType; label: string; node: React.ReactNode }[] = [
   { id: 'actions', label: 'Actions', node: <ActionsPanel /> },
   { id: 'assets', label: 'Assets', node: <AssetsPanel /> },
   { id: 'channels', label: 'Channels', node: <ChannelsPanel /> },
+  { id: 'comps', label: 'Comps', node: <LayerCompsPanel /> },
+  { id: 'timeline', label: 'Timeline', node: <TimelinePanel /> },
+  { id: 'plugins', label: 'Plugins', node: <PluginsPanel /> },
 ];
 
 function readOpenPreference(): boolean {
@@ -93,6 +117,9 @@ export const RightSidebar: React.FC = () => {
     },
     { id: 'assets', label: 'Assets', icon: <FolderArchive size={15} /> },
     { id: 'channels', label: 'Channels', icon: <Aperture size={15} /> },
+    { id: 'comps', label: 'Comps', icon: <Layers2 size={15} /> },
+    { id: 'timeline', label: 'Timeline', icon: <Timer size={15} /> },
+    { id: 'plugins', label: 'Plugins', icon: <Puzzle size={15} /> },
   ];
 
   const openToTab = (id: TabType) => {

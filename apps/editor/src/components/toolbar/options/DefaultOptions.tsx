@@ -7,7 +7,7 @@ import { loadGoogleFont } from '../../../utils/googleFonts';
 import { notify } from '../../../utils/notify';
 
 interface DefaultOptionsProps {
-  tool: 'select' | 'hand' | 'zoom' | 'eyedropper';
+  tool: 'select' | 'hand' | 'zoom' | 'eyedropper' | 'subjectSelect' | 'objectSelect';
 }
 
 const MoveOptions: React.FC = () => {
@@ -299,6 +299,9 @@ export const DefaultOptions: React.FC<DefaultOptionsProps> = ({ tool }) => {
   switch (tool) {
     case 'select':
       return <MoveOptions />;
+    case 'subjectSelect':
+    case 'objectSelect':
+      return <OptHint>Click the image — on-device segmentation builds a soft selection</OptHint>;
     case 'hand':
       return (
         <OptHint>

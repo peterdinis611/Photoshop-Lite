@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
 import type { EditorLayer, ImageLayer, LottieLayer, TextLayer, ShapeLayer, DrawingLayer, PathLayer, PathAnchor, ShapeType, BlendMode, AdjustmentLayer, AdjustmentLayerKind, GradientLayer, GroupLayer } from '../../types/editor';
 import { normalizeAnchors, pathBounds } from '../../utils/pathHelpers';
+import { frequencySeparate, booleanFlatPaths, type BooleanOp } from '@photoshop-lite/editor-core';
 import { DEFAULT_ADJUSTMENTS, deepClone, DEFAULT_CURVES, DEFAULT_LEVELS, createLinearGradientDataUrl, createRadialGradientDataUrl } from '@photoshop-lite/editor-core';
 import { exportDocumentToDataUrl } from '@photoshop-lite/editor-konva';
 import { uniqueLayerName, makeId, ADJUSTMENT_LABELS, flattenPathLayer, loadImageElement } from '../helpers';
@@ -13,6 +14,12 @@ export interface LayersSlice {
   addAdjustmentLayer: (kind: AdjustmentLayerKind) => void;
   addGradientLayerFromDrag: (x1: number, y1: number, x2: number, y2: number) => void;
   convertSelectedToSmartObject: () => void;
+  /** One-click frequency separation: adds Low (Soft Light) + High image layers above the selection. */
+  frequencySeparateSelected: (radius?: number) => Promise<void>;
+  /** Boolean op on two path layers (selected + the one directly below / given id). */
+  booleanPaths: (op: BooleanOp, otherId?: string) => void;
+  /** Duplicate the selected smart object as a place-linked instance (shares source). */
+  placeLinkedSmartObject: () => void;
   replaceSmartObjectSource: (src: string, width?: number, height?: number) => void;
   strokePathAsDrawing: () => void;
   placeGradientFill: (x1: number, y1: number, x2: number, y2: number) => void;
@@ -670,6 +677,76 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
       selectedLayerId: layer.id,
       isDocumentOpen: true,
     }));
+  },
+
+  frequencySeparateSelected: async (radius = 8) => {
+    const layer = get().layers.find((l) => l.id === get().selectedLayerId);
+    if (!layer || layer.type !== 'image') return;
+    const { lowSrc, highSrc } = await frequencySeparate(layer.src, radius);
+    get().commitHistory('Frequency Separation');
+    const base = {
+      visible: true,
+      locked: false,
+      x: layer.x,
+      y: layer.y,
+      width: layer.width,
+      height: layer.height,
+      scaleX: layer.scaleX,
+      scaleY: layer.scaleY,
+      rotation: layer.rotation,
+      adjustments: { ...DEFAULT_ADJUSTMENTS },
+    };
+    const mk = (suffix: string, src: string, blend: BlendMode): ImageLayer => ({
+      ...base,
+      id: makeId('img'),
+      name: `${layer.name} ${suffix}`,
+      type: 'image',
+      opacity: 1,
+      blendMode: blend,
+      src,
+      originalSrc: src,
+    });
+    const low = mk('Low', lowSrc, 'soft-light');
+    const high = mk('High', highSrc, 'source-over');
+    const idx = get().layers.findIndex((l) => l.id === layer.id);
+    set((s) => {
+      const next = [...s.layers];
+      next.splice(idx + 1, 0, low, high);
+      return { layers: next, selectedLayerId: high.id };
+    });
+  },
+
+  booleanPaths: (op, otherId) => {
+    const { layers, selectedLayerId } = get();
+    const a = layers.find((l) => l.id === selectedLayerId);
+    if (!a || a.type !== 'path') return;
+    const ai = layers.findIndex((l) => l.id === a.id);
+    const b = otherId
+      ? layers.find((l) => l.id === otherId && l.type === 'path')
+      : [...layers.slice(0, ai)].reverse().find((l) => l.type === 'path');
+    if (!b || b.type !== 'path' || b.id === a.id) return;
+    const result = booleanFlatPaths(flattenPathLayer(b, 24), flattenPathLayer(a, 24), op);
+    if (result.length < 6) return;
+    const anchors: PathAnchor[] = [];
+    for (let i = 0; i + 1 < result.length; i += 2) anchors.push({ x: result[i], y: result[i + 1] });
+    // drop duplicated closing point
+    if (anchors.length > 3) {
+      const f = anchors[0];
+      const l = anchors[anchors.length - 1];
+      if (f.x === l.x && f.y === l.y) anchors.pop();
+    }
+    get().commitHistory(`Path ${op}`);
+    get().removeLayer(a.id);
+    get().removeLayer(b.id);
+    get().addPathLayer(anchors, true);
+  },
+
+  placeLinkedSmartObject: () => {
+    const layer = get().layers.find((l) => l.id === get().selectedLayerId);
+    if (!layer || layer.type !== 'image' || !layer.smartObject) return;
+    get().duplicateLayer(layer.id);
+    const sel = get().selectedLayerId;
+    if (sel) get().updateLayer(sel, { placeLinked: true, name: `${layer.name} (linked)` });
   },
 
   convertSelectedToSmartObject: () => {

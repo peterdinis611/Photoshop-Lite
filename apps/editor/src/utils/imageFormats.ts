@@ -133,9 +133,18 @@ export function mimeToExtension(mime: string): string {
 }
 
 /** Export formats the canvas stack can produce in this browser. */
-export type ExportImageFormat = 'png' | 'jpeg' | 'webp' | 'avif';
+export type RasterExportFormat = 'png' | 'jpeg' | 'webp' | 'avif';
+/** Raster canvas formats plus document-level SVG / TIFF / PDF writers. */
+export type ExportImageFormat = RasterExportFormat | 'svg' | 'tiff' | 'pdf';
+
+export function isRasterExportFormat(f: ExportImageFormat): f is RasterExportFormat {
+  return f === 'png' || f === 'jpeg' || f === 'webp' || f === 'avif';
+}
 
 const EXPORT_MIME: Record<ExportImageFormat, string> = {
+  svg: 'image/svg+xml',
+  tiff: 'image/tiff',
+  pdf: 'application/pdf',
   png: 'image/png',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
@@ -170,5 +179,8 @@ export async function isAvifEncodeSupported(): Promise<boolean> {
 }
 
 export function listExportFormats(avifOk: boolean): ExportImageFormat[] {
-  return avifOk ? ['png', 'jpeg', 'webp', 'avif'] : ['png', 'jpeg', 'webp'];
+  const base: ExportImageFormat[] = avifOk
+    ? ['png', 'jpeg', 'webp', 'avif']
+    : ['png', 'jpeg', 'webp'];
+  return [...base, 'svg', 'tiff', 'pdf'];
 }

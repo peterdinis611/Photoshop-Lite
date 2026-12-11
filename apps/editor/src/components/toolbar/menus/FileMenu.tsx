@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FilePlus,
   FolderOpen,
@@ -13,12 +13,15 @@ import {
   Image as ImageIcon,
   Download,
   Shapes,
+  Brush,
+  Layers,
 } from 'pulsoicon-react';
 import type { ProjectSummaryDto } from '@photoshop-lite/shared-types';
 import { useEditorStore } from '../../../store/editorStore';
 import { loadSampleImages, type SampleImage } from '../../../assets/loadSampleImages';
 import { downloadPsdBlob, exportPsdPartial } from '../../../utils/psdExport';
 import { notify } from '../../../utils/notify';
+import { importAbrFile } from '../../../utils/abrImport';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
 
@@ -57,14 +60,33 @@ export const FileMenu: React.FC<FileMenuProps> = ({
     canvasHeight,
     layers,
     addImageLayer,
+    convertSelectedToSmartObject,
+    placeLinkedSmartObject,
+    updateBrushSettings,
   } = useEditorStore();
+  const abrInputRef = useRef<HTMLInputElement>(null);
 
   const [samples, setSamples] = useState<SampleImage[]>([]);
   useEffect(() => {
     void loadSampleImages().then(setSamples);
   }, []);
 
-  const pasteFromClipboard = async () => {
+  const importAbr = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const res = await importAbrFile(file);
+      if (res.textureSrc) updateBrushSettings({ textureSrc: res.textureSrc });
+      notify.success(
+        res.estimated ? `Parsed ~${res.tips} tips (estimate)` : `Parsed ${res.tips} tips`,
+        res.textureSrc ? 'First tip stored as brush texture' : undefined
+      );
+    } catch (err) {
+      notify.error('Brush import failed', err instanceof Error ? err.message : undefined);
+    }
+    onClose();
+  };
+
+  const pasteFromClipboard = async (asSmartObject = false) => {
     try {
       const items = await navigator.clipboard.read();
       for (const item of items) {
@@ -79,6 +101,7 @@ export const FileMenu: React.FC<FileMenuProps> = ({
           img.src = url;
         });
         addImageLayer(url, 'Pasted image', img.naturalWidth, img.naturalHeight);
+        if (asSmartObject) convertSelectedToSmartObject();
         onClose();
         return;
       }
@@ -114,9 +137,34 @@ export const FileMenu: React.FC<FileMenuProps> = ({
       >
         <Shapes size={13} /> Iconify Icons…
       </Item>
-      <Item onClick={() => { void pasteFromClipboard(); }} hint="⌘V">
+      <Item onClick={() => { void pasteFromClipboard(false); }} hint="⌘V">
         <ClipboardPaste size={13} /> Paste Image…
       </Item>
+      <Item onClick={() => { void pasteFromClipboard(true); }}>
+        <Layers size={13} /> Paste as Smart Object
+      </Item>
+      <Item
+        disabled={!layers.some((l) => l.type === 'image' && l.smartObject)}
+        onClick={() => {
+          placeLinkedSmartObject();
+          onClose();
+        }}
+      >
+        <Link2 size={13} /> Place Linked Instance
+      </Item>
+      <Item onClick={() => abrInputRef.current?.click()}>
+        <Brush size={13} /> Import Brushes (.abr)…
+      </Item>
+      <input
+        ref={abrInputRef}
+        type="file"
+        accept=".abr"
+        className="hidden"
+        onChange={(e) => {
+          void importAbr(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
       <Item onClick={onOpenProject}>
         <FolderOpen size={13} /> Open Project…
       </Item>

@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
-import type { ImageLayer, ImageAdjustments, LevelsAdjustment, CurvesAdjustment } from '../../types/editor';
+import type { ImageLayer, ImageAdjustments, LevelsAdjustment, CurvesAdjustment, CameraRawSettings } from '../../types/editor';
+import { DEFAULT_CAMERA_RAW } from '@photoshop-lite/shared-types';
 import { DEFAULT_ADJUSTMENTS, FILTER_PRESETS, deepClone, getErrorMessage, compressImageSource, colorizeImageSource, bakeCurvesLevels, bakeClassicFilter, perspectiveCropToRect, type ClassicFilterKind, type ColorizePreset, type CompressFormat, type Quad } from '@photoshop-lite/editor-core';
 import { resizeImageSource } from '../../utils/resizeImage';
 import { applyCropToImageLayer } from '../../utils/cropImage';
@@ -23,6 +24,9 @@ export interface AdjustmentsSlice {
   applyLevelsToSelected: (levels: LevelsAdjustment, options?: { bake?: boolean }) => Promise<void>;
   applyCrop: () => Promise<void>;
   updateAdjustments: (id: string, adjustments: Partial<ImageAdjustments>) => void;
+  /** Camera Raw–style grade on a smart object: stored on layer.cameraRaw and mapped onto live adjustments. */
+  updateCameraRaw: (id: string, patch: Partial<CameraRawSettings>) => void;
+  resetCameraRaw: (id: string) => void;
   applyPresetToLayer: (id: string, presetId: string) => void;
   autoEnhanceLayer: (id: string) => Promise<void>;
   compressSelectedImage: (options?: {
@@ -41,6 +45,22 @@ export interface AdjustmentsSlice {
       resizeCanvas?: boolean;
     }
   ) => Promise<void>;
+}
+
+const clampAdj = (v: number, min = -100, max = 100) => Math.max(min, Math.min(max, v));
+
+/** Map Camera Raw sliders onto the existing adjustment model (additive, non-destructive). */
+export function cameraRawToAdjustments(cr: CameraRawSettings): Partial<ImageAdjustments> {
+  return {
+    exposure: clampAdj(cr.exposure),
+    contrast: clampAdj(cr.contrast + cr.clarity * 0.3),
+    brightness: clampAdj(cr.shadows * 0.3 + cr.highlights * 0.2 + cr.whites * 0.2 + cr.blacks * 0.2),
+    temperature: clampAdj(cr.temperature),
+    tint: clampAdj(cr.tint),
+    vibrance: clampAdj(cr.vibrance),
+    saturation: clampAdj(cr.saturation),
+    sharpness: clampAdj(cr.sharpness, 0, 100),
+  };
 }
 
 export const createAdjustmentsSlice: StateCreator<EditorStore, [], [], AdjustmentsSlice> = (set, get) => ({
@@ -210,6 +230,23 @@ export const createAdjustmentsSlice: StateCreator<EditorStore, [], [], Adjustmen
         return layer;
       }),
     }));
+  },
+
+  updateCameraRaw: (id, patch) => {
+    const layer = get().layers.find((l) => l.id === id);
+    if (!layer || layer.type !== 'image') return;
+    const next: CameraRawSettings = { ...DEFAULT_CAMERA_RAW, ...layer.cameraRaw, ...patch };
+    set((state) => ({
+      layers: state.layers.map((l) =>
+        l.id === id && l.type === 'image' ? { ...l, cameraRaw: next } : l
+      ),
+    }));
+    get().updateAdjustments(id, cameraRawToAdjustments(next));
+  },
+
+  resetCameraRaw: (id) => {
+    get().commitHistory('Reset Camera Raw');
+    get().updateCameraRaw(id, { ...DEFAULT_CAMERA_RAW });
   },
 
   applyPresetToLayer: (id, presetId) => {

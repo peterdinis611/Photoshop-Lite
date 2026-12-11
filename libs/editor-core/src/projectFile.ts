@@ -10,6 +10,12 @@ export function buildProjectFile(params: {
   canvasHeight: number;
   backgroundColor: string;
   layers: EditorLayer[];
+  guides?: ProjectFileData['guides'];
+  artboards?: ProjectFileData['artboards'];
+  activeArtboardId?: ProjectFileData['activeArtboardId'];
+  actions?: ProjectFileData['actions'];
+  layerComps?: ProjectFileData['layerComps'];
+  timelineFrames?: ProjectFileData['timelineFrames'];
 }): ProjectFileData {
   return {
     version: PROJECT_VERSION,
@@ -19,6 +25,16 @@ export function buildProjectFile(params: {
     backgroundColor: params.backgroundColor,
     layers: structuredClone(params.layers),
     savedAt: new Date().toISOString(),
+    ...(params.guides ? { guides: structuredClone(params.guides) } : {}),
+    ...(params.artboards ? { artboards: structuredClone(params.artboards) } : {}),
+    ...(params.activeArtboardId != null
+      ? { activeArtboardId: params.activeArtboardId }
+      : {}),
+    ...(params.actions ? { actions: structuredClone(params.actions) } : {}),
+    ...(params.layerComps ? { layerComps: structuredClone(params.layerComps) } : {}),
+    ...(params.timelineFrames
+      ? { timelineFrames: structuredClone(params.timelineFrames) }
+      : {}),
   };
 }
 
@@ -64,6 +80,16 @@ export function parseProjectFile(raw: string): ProjectFileData {
       typeof data.backgroundColor === 'string' ? data.backgroundColor : 'transparent',
     layers: data.layers as EditorLayer[],
     savedAt: typeof data.savedAt === 'string' ? data.savedAt : new Date().toISOString(),
+    ...(Array.isArray(data.guides) ? { guides: data.guides } : {}),
+    ...(Array.isArray(data.artboards) ? { artboards: data.artboards } : {}),
+    ...(data.activeArtboardId !== undefined
+      ? { activeArtboardId: data.activeArtboardId }
+      : {}),
+    ...(Array.isArray(data.actions) ? { actions: data.actions } : {}),
+    ...(Array.isArray(data.layerComps) ? { layerComps: data.layerComps } : {}),
+    ...(Array.isArray(data.timelineFrames)
+      ? { timelineFrames: data.timelineFrames }
+      : {}),
   };
 }
 

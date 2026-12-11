@@ -176,6 +176,65 @@ export const createActionsSlice: StateCreator<EditorStore, [], [], ActionsSlice>
               payload as Parameters<EditorStore['compressSelectedImage']>[0]
             );
             break;
+          case 'export-document': {
+            const { exportDocumentToDataUrl } = await import('@photoshop-lite/editor-konva');
+            const ext = await import('../../utils/exportExtended');
+            const st = get();
+            const format = (payload.format as string | undefined) ?? 'png';
+            const scale = (payload.scale as number | undefined) ?? 1;
+            const quality = (payload.quality as number | undefined) ?? 0.92;
+            const name = (payload.fileName as string | undefined) ?? 'photoshop-lite-batch';
+            const raster = format === 'jpeg' || format === 'webp' || format === 'avif' ? format : 'png';
+            const dataUrl = await exportDocumentToDataUrl({
+              format: raster,
+              quality,
+              scale,
+              transparentBackground: format !== 'jpeg' && format !== 'pdf',
+              canvasWidth: st.canvasWidth,
+              canvasHeight: st.canvasHeight,
+              backgroundColor: st.backgroundColor,
+            });
+            const w = Math.round(st.canvasWidth * scale);
+            const h = Math.round(st.canvasHeight * scale);
+            if (format === 'svg') {
+              const svg = ext.exportSvgDocument({
+                width: w,
+                height: h,
+                flattenedDataUrl: dataUrl,
+                layers: st.layers,
+              });
+              ext.downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${name}.svg`);
+            } else if (format === 'tiff') {
+              ext.downloadBlob(await ext.exportTiffBlob(dataUrl), `${name}.tiff`);
+            } else if (format === 'pdf') {
+              ext.downloadBlob(await ext.exportPdfBlob(dataUrl, w, h, st.backgroundColor), `${name}.pdf`);
+            } else {
+              const a = document.createElement('a');
+              a.href = dataUrl;
+              a.download = `${name}.${format}`;
+              a.click();
+            }
+            break;
+          }
+          case 'frequency-separate':
+            await get().frequencySeparateSelected((payload.radius as number | undefined) ?? 8);
+            break;
+          case 'content-aware-fill': {
+            const layerId = resolveLayerId(payload);
+            const sel = get().marqueeSelection;
+            const layer = get().layers.find((l) => l.id === layerId);
+            if (!layer || layer.type !== 'image' || !sel) break;
+            const { contentAwareFillSelection } = await import('@photoshop-lite/editor-core');
+            const next = await contentAwareFillSelection(layer.src, layer.x, layer.y, sel, {
+              iterations: (payload.iterations as number | undefined) ?? 2,
+            });
+            get().commitHistory('Content-Aware Fill');
+            get().updateLayer(layer.id, { src: next });
+            break;
+          }
+          case 'save-layer-comp':
+            get().saveLayerComp((payload.name as string | undefined) ?? undefined);
+            break;
           default:
             break; // unknown step types are skipped
         }

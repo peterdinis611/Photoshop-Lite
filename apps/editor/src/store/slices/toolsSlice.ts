@@ -135,6 +135,9 @@ export const createToolsSlice: StateCreator<EditorStore, [], [], ToolsSlice> = (
     sizeJitter: 0,
     opacityJitter: 0,
     spacing: 0.25,
+    scatter: 0,
+    mixAmount: 0.35,
+    textureSrc: null,
   },
 
   brushPresets: loadBrushPresetsFromStorage(),

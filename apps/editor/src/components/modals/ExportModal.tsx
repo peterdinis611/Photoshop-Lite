@@ -3,8 +3,15 @@ import { X, Download, FileImage } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { downloadDataUrl, exportDocumentToDataUrl } from '../../utils/exportCanvas';
 import {
+  downloadBlob,
+  exportPdfBlob,
+  exportSvgDocument,
+  exportTiffBlob,
+} from '../../utils/exportExtended';
+import {
   isAvifEncodeSupported,
   listExportFormats,
+  isRasterExportFormat,
   type ExportImageFormat,
 } from '../../utils/imageFormats';
 
@@ -144,17 +151,36 @@ export const ExportModal: React.FC = () => {
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       }
 
+      const rasterFormat = isRasterExportFormat(format) ? format : 'png';
       const dataUrl = await exportDocumentToDataUrl({
-        format,
+        format: rasterFormat,
         quality,
         scale,
-        transparentBackground: transparentBg,
+        transparentBackground: format === 'pdf' ? false : transparentBg,
         canvasWidth,
         canvasHeight,
         backgroundColor,
       });
+      const name = fileName || 'artwork';
 
-      downloadDataUrl(dataUrl, `${fileName || 'artwork'}.${format}`);
+      if (format === 'svg') {
+        const svg = exportSvgDocument({
+          width: outWidth,
+          height: outHeight,
+          flattenedDataUrl: dataUrl,
+          backgroundColor: transparentBg ? undefined : backgroundColor,
+        });
+        downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), `${name}.svg`);
+      } else if (format === 'tiff') {
+        downloadBlob(await exportTiffBlob(dataUrl), `${name}.tiff`);
+      } else if (format === 'pdf') {
+        downloadBlob(
+          await exportPdfBlob(dataUrl, outWidth, outHeight, backgroundColor),
+          `${name}.pdf`
+        );
+      } else {
+        downloadDataUrl(dataUrl, `${name}.${format}`);
+      }
       setExportModalOpen(false);
     } catch (e) {
       console.error('Export error:', e);
@@ -234,7 +260,7 @@ export const ExportModal: React.FC = () => {
 
           <div className="flex flex-col gap-1.5">
             <label className="text-[var(--text-muted)] font-medium">Format:</label>
-            <div className={`grid gap-2 ${formats.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            <div className={`grid gap-2 ${formats.length > 6 ? 'grid-cols-4' : 'grid-cols-3'}`}>
               {formats.map((fmt) => (
                 <button
                   key={fmt}
@@ -249,7 +275,7 @@ export const ExportModal: React.FC = () => {
             </div>
           </div>
 
-          {format !== 'png' && (
+          {(format === 'jpeg' || format === 'webp' || format === 'avif') && (
             <div className="flex flex-col gap-1.5">
               <div className="flex justify-between text-[var(--text-muted)] font-medium">
                 <span>Quality / Compression:</span>
@@ -269,7 +295,7 @@ export const ExportModal: React.FC = () => {
             </div>
           )}
 
-          {format !== 'jpeg' && (
+          {format !== 'jpeg' && format !== 'pdf' && (
             <div className="flex items-center justify-between p-2.5 bg-[var(--bg-elevated)] rounded-[var(--radius-sm)] border border-[var(--border-subtle)]">
               <span className="font-medium text-[var(--text-primary)]">Transparent Background</span>
               <input
