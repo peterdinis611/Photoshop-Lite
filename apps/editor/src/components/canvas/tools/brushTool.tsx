@@ -51,30 +51,60 @@ async function paintHistoryStroke(opts: {
   return canvas.toDataURL('image/png');
 }
 
+/** Running pressure average for the active stroke (a stroke carries one size / opacity). */
+const pressureAcc = { sum: 0, n: 0 };
+
+/** Pressure → { size multiplier, opacity multiplier }; tilt nudges size up to +15%. */
+function pressureFactors(
+  e: { pressure: number; pointerType: string; tiltX: number; tiltY: number },
+  enabled: boolean
+) {
+  // Plain mouse reports a constant 0.5 while pressed — ignore it so mouse strokes stay full size
+  if (!enabled || e.pointerType === 'mouse') return { size: 1, opacity: 1 };
+  const p = Math.max(0, Math.min(1, e.pressure ?? 0.5));
+  const tilt = Math.min(1, Math.hypot(e.tiltX ?? 0, e.tiltY ?? 0) / 90);
+  return {
+    size: (0.35 + 0.65 * p) * (1 + 0.15 * tilt),
+    opacity: 0.4 + 0.6 * p,
+  };
+}
+
 /** Brush, Eraser, Refine Brush and History Brush share one stroke pipeline. */
 export const brushTool: ToolHandler = {
   id: ['brush', 'eraser', 'refineBrush', 'historyBrush'],
 
-  onPointerDown: ({ point }, ctx) => {
+  onPointerDown: (e, ctx) => {
+    const { point } = e;
     const { session, tool } = ctx;
     const { brushSettings } = ctx.getStore();
+    const usePressure = brushSettings.usePressure !== false;
+    pressureAcc.sum = e.pressure ?? 0.5;
+    pressureAcc.n = 1;
+    const pf0 = pressureFactors(e, usePressure);
     const isEraser =
       tool === 'eraser' || (tool === 'refineBrush' && brushSettings.refineMode === 'erase');
     session.brushStroke = {
       points: [point.x, point.y],
       color: isEraser ? 'rgba(0,0,0,1)' : brushSettings.color,
-      size: brushSettings.size,
-      opacity: brushSettings.opacity,
+      size: Math.max(1, brushSettings.size * pf0.size),
+      opacity: Math.max(0.05, Math.min(1, brushSettings.opacity * brushSettings.flow * pf0.opacity)),
       isEraser,
       hardness: brushSettings.hardness,
     };
     session.brushPreview = [point.x, point.y];
   },
 
-  onPointerMove: ({ point }, ctx) => {
+  onPointerMove: (e, ctx) => {
+    const { point } = e;
     const { session } = ctx;
     if (!session.brushStroke) return;
     const { brushSettings } = ctx.getStore();
+    pressureAcc.sum += e.pressure ?? 0.5;
+    pressureAcc.n += 1;
+    const pf = pressureFactors(
+      { ...e, pressure: pressureAcc.sum / pressureAcc.n },
+      brushSettings.usePressure !== false
+    );
     const pts = session.brushStroke.points;
     const spacingPx = Math.max(2, brushSettings.size * (brushSettings.spacing ?? 0.25));
     if (pts.length >= 2) {
@@ -86,8 +116,8 @@ export const brushTool: ToolHandler = {
     }
     const jitter = brushSettings.sizeJitter ?? 0;
     const opJitter = brushSettings.opacityJitter ?? 0;
-    let size = brushSettings.size;
-    let opacity = brushSettings.opacity;
+    let size = brushSettings.size * pf.size;
+    let opacity = brushSettings.opacity * brushSettings.flow * pf.opacity;
     if (jitter > 0) size *= 1 + (Math.random() * 2 - 1) * jitter;
     if (opJitter > 0) opacity *= 1 + (Math.random() * 2 - 1) * opJitter;
     // Scatter: jitter the stamp point within ±size·scatter around the cursor

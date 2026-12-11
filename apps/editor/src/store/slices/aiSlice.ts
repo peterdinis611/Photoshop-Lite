@@ -1,12 +1,14 @@
 import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
 import type { ImageLayer, AIStatus } from '../../types/editor';
-import { DEFAULT_ADJUSTMENTS, clientSideSuperResolution, deepClone, getErrorMessage, bakeRevivePixels, computeReviveAdjustments, bakeCleanupPixels, bakeRelightPixels, bakePortraitPixels, bakeClarityPixels, bakeColorMatchPixels, computeOutpaintLayout, expandImageWithEdgeFill, buildOutpaintBorderMask, rasterizeImageToSize, selectionToMaskDataUrl, type ReviveMode, type CleanupMode, type RelightMode, type PortraitMode, type ClarityMode, type OutpaintPreset } from '@photoshop-lite/editor-core';
+import { DEFAULT_ADJUSTMENTS, deepClone, getErrorMessage, bakeRevivePixels, computeReviveAdjustments, bakeCleanupPixels, bakeRelightPixels, bakePortraitPixels, bakeClarityPixels, bakeColorMatchPixels, computeOutpaintLayout, expandImageWithEdgeFill, buildOutpaintBorderMask, rasterizeImageToSize, selectionToMaskDataUrl, type ReviveMode, type CleanupMode, type RelightMode, type PortraitMode, type ClarityMode, type OutpaintPreset } from '@photoshop-lite/editor-core';
 import {
   aiApiClient,
   executeBackgroundRemoval,
   offlineCaption,
   offlineSegment,
+  offlineInpaint,
+  offlineUpscale,
 } from '@photoshop-lite/editor-ai-client';
 import type { AiJobKind, AiStylePreset, AiRelightPreset } from '@photoshop-lite/shared-types';
 import { derivativeName, rasterMaskToLayerMask } from '../helpers';
@@ -996,7 +998,7 @@ export const createAISlice: StateCreator<EditorStore, [], [], AISlice> = (set, g
       }
 
       if (!upscaledSrc) {
-        upscaledSrc = await clientSideSuperResolution(layer.src, scaleFactor);
+        upscaledSrc = (await offlineUpscale(layer.src, scaleFactor)).src;
       }
 
       get().commitHistory(`AI Upscale ${scaleFactor}x`);
@@ -1135,8 +1137,44 @@ export const createAISlice: StateCreator<EditorStore, [], [], AISlice> = (set, g
         reimagine: () => aiApiClient.reimagine(jobBody),
       };
 
-      const started = await starters[kind]();
+      const isInpaintKind = kind === 'inpaint' || kind === 'object-remove';
+      let started: Awaited<ReturnType<(typeof starters)[AiJobKind]>>;
+      try {
+        started = await starters[kind]();
+      } catch (cloudErr) {
+        // Cloud inpaint failed (network / 5xx) → local content-aware fill below
+        if (!isInpaintKind) throw cloudErr;
+        console.warn('Cloud inpaint failed, using offline fill:', getErrorMessage(cloudErr));
+        started = { fallbackToClient: true } as typeof started;
+      }
       if (started.fallbackToClient) {
+        if (isInpaintKind) {
+          const sel = get().marqueeSelection;
+          if (!sel) throw new Error('Draw a marquee/lasso selection first');
+          set({
+            aiStatus: {
+              isProcessing: true,
+              action: kind,
+              progress: 50,
+              statusText: 'Offline content-aware fill…',
+            },
+          });
+          const filled = await offlineInpaint(layer.src, layer.x, layer.y, sel);
+          get().commitHistory(actionLabel[kind]);
+          set((state) => ({
+            layers: state.layers.map((l) =>
+              l.id === id && l.type === 'image' ? { ...l, src: filled.src } : l
+            ),
+            marqueeSelection: null,
+            aiStatus: {
+              isProcessing: false,
+              action: null,
+              progress: 100,
+              statusText: `Offline ${actionLabel[kind].toLowerCase()} · ${filled.model}`,
+            },
+          }));
+          return;
+        }
         // Prefer local pipelines so Lab still works without Replicate
         if (kind === 'revive') {
           await get().revivePhotoLayer(id, 'natural', options.intensity ?? 0.75, true);

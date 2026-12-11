@@ -1,4 +1,5 @@
-import type { Layer, Psd, Color } from 'ag-psd';
+import type { Layer, Psd, Color, LinkedFile } from 'ag-psd';
+import { clamp01, layerStylesToPsdEffects } from './psdEffects';
 import type {
   AdjustmentLayer,
   BlendMode,
@@ -190,7 +191,24 @@ function adjustmentToPsd(layer: AdjustmentLayer): Layer['adjustment'] {
   }
 }
 
-async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
+interface ExportCtx {
+  withSmartObjects: boolean;
+  linkedFiles: Map<string, LinkedFile>;
+}
+
+function dataUrlToBytes(src: string): Uint8Array | null {
+  if (!src.startsWith('data:')) return null;
+  try {
+    const bin = atob(src.slice(src.indexOf(',') + 1));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function exportOneLayer(layer: EditorLayer, ctx: ExportCtx): Promise<Layer | null> {
   if (layer.type === 'image') {
     const canvas = await imageLayerToCanvas(layer);
     const node: Layer = {
@@ -199,11 +217,34 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
       top: Math.round(layer.y),
       right: Math.round(layer.x + canvas.width),
       bottom: Math.round(layer.y + canvas.height),
-      opacity: Math.max(0, Math.min(1, layer.opacity)),
+      opacity: clamp01(layer.opacity),
       hidden: !layer.visible,
       blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
       canvas,
+      ...(layerStylesToPsdEffects(layer.styles) ? { effects: layerStylesToPsdEffects(layer.styles) } : {}),
     };
+    if (layer.smartObject && ctx.withSmartObjects) {
+      const id = layer.smartObjectInstanceId || `so_${layer.id}`;
+      const w = canvas.width;
+      const h = canvas.height;
+      const l = node.left ?? 0;
+      const t = node.top ?? 0;
+      // Stub: the placed layer points at a PNG linked file holding the SO source
+      node.placedLayer = {
+        id,
+        placed: id,
+        type: 'raster',
+        transform: [l, t, l + w, t, l + w, t + h, l, t + h],
+        width: layer.width,
+        height: layer.height,
+      };
+      if (!ctx.linkedFiles.has(id)) {
+        const bytes = dataUrlToBytes(layer.smartObjectSrc || layer.originalSrc || layer.src);
+        if (bytes) {
+          ctx.linkedFiles.set(id, { id, name: `${layer.name}.png`, type: 'png', data: bytes });
+        }
+      }
+    }
     if (layer.hasLayerMask && layer.layerMaskSrc) {
       const maskCanvas = await maskCanvasFromSrc(layer.layerMaskSrc);
       if (maskCanvas) {
@@ -222,11 +263,12 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
       top: Math.round(layer.y),
       right: Math.round(layer.x + canvas.width),
       bottom: Math.round(layer.y + canvas.height),
-      opacity: Math.max(0, Math.min(1, layer.opacity)),
+      opacity: clamp01(layer.opacity),
       hidden: !layer.visible,
       blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
       // Raster preview so hosts without type engine still see something
       canvas,
+      ...(layerStylesToPsdEffects(layer.styles) ? { effects: layerStylesToPsdEffects(layer.styles) } : {}),
       text: {
         text: layer.text,
         transform: [1, 0, 0, 1, Math.round(layer.x), Math.round(layer.y)],
@@ -250,7 +292,7 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
       top: 0,
       right: Math.round(layer.width),
       bottom: Math.round(layer.height),
-      opacity: Math.max(0, Math.min(1, layer.opacity)),
+      opacity: clamp01(layer.opacity),
       hidden: !layer.visible,
       blendMode: (OUR_BLEND_TO_PSD[layer.blendMode] ?? 'normal') as Layer['blendMode'],
       adjustment: adjustmentToPsd(layer),
@@ -260,7 +302,11 @@ async function exportOneLayer(layer: EditorLayer): Promise<Layer | null> {
   return null;
 }
 
-async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | null): Promise<Layer[]> {
+async function buildPsdChildren(
+  layers: EditorLayer[],
+  parentGroupId: string | null,
+  ctx: ExportCtx
+): Promise<Layer[]> {
   const siblings = layers.filter(
     (l) =>
       (l.parentGroupId ?? null) === parentGroupId &&
@@ -273,16 +319,17 @@ async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | n
   const children: Layer[] = [];
   for (const layer of siblings) {
     if (layer.type === 'group') {
-      const nested = await buildPsdChildren(layers, layer.id);
+      const nested = await buildPsdChildren(layers, layer.id, ctx);
       children.push({
         name: layer.name,
-        opacity: Math.max(0, Math.min(1, layer.opacity)),
+        opacity: clamp01(layer.opacity),
         hidden: !layer.visible,
+        blendMode: 'pass through',
         children: nested,
       });
       continue;
     }
-    const node = await exportOneLayer(layer);
+    const node = await exportOneLayer(layer, ctx);
     if (node) children.push(node);
   }
   return children;
@@ -290,7 +337,8 @@ async function buildPsdChildren(layers: EditorLayer[], parentGroupId: string | n
 
 /**
  * PSD export: image + editable text + adjustment descriptors + group folders + masks.
- * Shape/drawing/path/gradient/lottie still omitted.
+ * Layer styles → PSD effects; smart objects → placed-layer stubs (best effort).
+ * Shape/drawing/path/gradient/lottie/video still omitted.
  */
 export async function exportPsdPartial(options: {
   title: string;
@@ -301,15 +349,26 @@ export async function exportPsdPartial(options: {
   const { writePsd } = await loadAgPsd();
   await ensureCanvasFactory();
 
-  const children = await buildPsdChildren(options.layers, null);
-
-  const psd: Psd = {
-    width: options.width,
-    height: options.height,
-    children,
+  const build = async (withSmartObjects: boolean) => {
+    const ctx: ExportCtx = { withSmartObjects, linkedFiles: new Map() };
+    const children = await buildPsdChildren(options.layers, null, ctx);
+    const psd: Psd = {
+      width: options.width,
+      height: options.height,
+      children,
+      ...(ctx.linkedFiles.size ? { linkedFiles: [...ctx.linkedFiles.values()] } : {}),
+    };
+    return writePsd(psd);
   };
 
-  const buffer = writePsd(psd);
+  let buffer: Uint8Array | ArrayBuffer;
+  try {
+    buffer = await build(options.layers.some((l) => l.type === 'image' && l.smartObject));
+  } catch (err) {
+    // Placed-layer stubs are best-effort — retry as plain raster layers
+    console.warn('PSD export with smart-object stubs failed, retrying flat', err);
+    buffer = await build(false);
+  }
   return new Blob([new Uint8Array(buffer)], { type: 'image/vnd.adobe.photoshop' });
 }
 

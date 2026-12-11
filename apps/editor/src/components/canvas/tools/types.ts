@@ -51,6 +51,12 @@ export type ToolPointerEvent = {
   /** Document coordinates (already corrected for pan + zoom). */
   point: Point;
   evt: PointerEvent | MouseEvent;
+  /** 0–1 stylus pressure (0.5 when the device reports none). */
+  pressure: number;
+  /** 'pen' | 'touch' | 'mouse' — pressure is only meaningful for pen / touch. */
+  pointerType: string;
+  tiltX: number;
+  tiltY: number;
   shiftKey: boolean;
   altKey: boolean;
   metaKey: boolean;

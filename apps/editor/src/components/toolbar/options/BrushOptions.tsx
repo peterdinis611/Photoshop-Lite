@@ -193,6 +193,13 @@ export const BrushOptions: React.FC<BrushOptionsProps> = ({ tool }) => {
 
   const jitterSliders = tool === 'brush' && (
     <>
+      <OptChip
+        active={brushSettings.usePressure !== false}
+        onClick={() => updateBrushSettings({ usePressure: brushSettings.usePressure === false })}
+        title="Stylus pressure → size & opacity, tilt → slight size boost"
+      >
+        Pen
+      </OptChip>
       <SizeOpt
         label="Scatter"
         value={brushSettings.scatter ?? 0}

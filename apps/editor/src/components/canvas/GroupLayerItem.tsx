@@ -3,6 +3,7 @@ import { Rect } from 'react-konva';
 import Konva from 'konva';
 import type { EditorLayer, GroupLayer } from '../../types/editor';
 import { useEditorStore } from '../../store/editorStore';
+import { snapScaleToPixel } from '../../utils/pixelAlign';
 
 function childBounds(children: EditorLayer[]) {
   if (children.length === 0) return { x: 0, y: 0, width: 1, height: 1 };
@@ -43,6 +44,7 @@ export const GroupLayerItem: React.FC<GroupLayerItemProps> = ({
   const dragOrigin = useRef<{ x: number; y: number } | null>(null);
   const updateLayer = useEditorStore((s) => s.updateLayer);
   const commitHistory = useEditorStore((s) => s.commitHistory);
+  const pixelAlign = useEditorStore((s) => s.pixelAlignTransforms);
   const activeTool = useEditorStore((s) => s.activeTool);
   const zoom = useEditorStore((s) => s.zoom);
   const canMove =
@@ -101,10 +103,15 @@ export const GroupLayerItem: React.FC<GroupLayerItemProps> = ({
       }}
       onTransformEnd={(e) => {
         const node = e.target;
-        const sx = node.scaleX();
-        const sy = node.scaleY();
-        const nx = node.x();
-        const ny = node.y();
+        let sx = node.scaleX();
+        let sy = node.scaleY();
+        // Pixel-align: make the group's box whole pixels (children follow the same factor)
+        if (pixelAlign) {
+          sx = snapScaleToPixel(bounds.width, sx);
+          sy = snapScaleToPixel(bounds.height, sy);
+        }
+        const nx = pixelAlign ? Math.round(node.x()) : node.x();
+        const ny = pixelAlign ? Math.round(node.y()) : node.y();
         node.scaleX(1);
         node.scaleY(1);
 

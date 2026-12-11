@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Image as KonvaImage, Rect } from 'react-konva';
 import Konva from 'konva';
+import { applyBlendIf, DEFAULT_BLEND_IF } from '@photoshop-lite/editor-core';
 import { applyImageNodeFilters, useKonvaImage } from '@photoshop-lite/editor-konva';
 import type { EditorLayer, ImageLayer } from '../../types/editor';
 import { useEditorStore } from '../../store/editorStore';
@@ -11,6 +12,7 @@ import {
 } from '../../utils/layerStyleProps';
 import { flattenPathLayer } from '../../store/helpers';
 import type { PathLayer } from '../../types/editor';
+import { pixelAlignTransform } from '../../utils/pixelAlign';
 
 interface ImageLayerItemProps {
   layer: ImageLayer;
@@ -32,13 +34,55 @@ export const ImageLayerItem: React.FC<ImageLayerItemProps> = React.memo(({
 }) => {
   const imageRef = useRef<Konva.Image>(null);
   const groupRef = useRef<Konva.Group>(null);
-  const { image: imageElement } = useKonvaImage(layer.src);
+  // Blend If: bake luminance gating into a display-only src (async, debounced, cached)
+  const blendIf = layer.blendIf;
+  const blendActive = !!blendIf;
+  const underSrc = useEditorStore((s) => {
+    if (!blendIf?.underlying) return null;
+    const idx = s.layers.findIndex((l) => l.id === layer.id);
+    for (let i = idx - 1; i >= 0; i--) {
+      const l = s.layers[i];
+      if (l.type === 'image' && l.visible) return l.src;
+    }
+    return null;
+  });
+  const blendKey = blendIf
+    ? `${layer.src.length}:${layer.src.slice(-32)}|${JSON.stringify(blendIf)}|${underSrc ? underSrc.length : 0}`
+    : '';
+  const [blendBaked, setBlendBaked] = useState<{ key: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!blendActive || !blendIf) return;
+    const isDefault =
+      blendIf.thisLayer.every((v, i) => v === DEFAULT_BLEND_IF.thisLayer[i]) &&
+      (!blendIf.underlying ||
+        blendIf.underlying.every((v, i) => v === (DEFAULT_BLEND_IF.underlying ?? [0, 0, 255, 255])[i]));
+    if (isDefault) return;
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      void applyBlendIf(layer.src, underSrc, {
+        thisLayer: blendIf.thisLayer,
+        underlying: blendIf.underlying,
+      })
+        .then((src) => {
+          if (!cancelled) setBlendBaked({ key: blendKey, src });
+        })
+        .catch(() => undefined);
+    }, 160);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blendKey, blendActive]);
+  const displaySrc = blendIf && blendBaked?.key === blendKey ? blendBaked.src : layer.src;
+  const { image: imageElement } = useKonvaImage(displaySrc);
   const { image: maskElement } = useKonvaImage(
     layer.hasLayerMask ? layer.layerMaskSrc : null
   );
   const activeTool = useEditorStore((s) => s.activeTool);
   const zoom = useEditorStore((s) => s.zoom);
   const commitHistory = useEditorStore((s) => s.commitHistory);
+  const pixelAlign = useEditorStore((s) => s.pixelAlignTransforms);
   const canMove = activeTool === 'select' && !layer.locked;
 
   const styles = layer.styles || {};
@@ -65,7 +109,7 @@ export const ImageLayerItem: React.FC<ImageLayerItemProps> = React.memo(({
       applyImageNodeFilters(imageRef.current, layer.adjustments);
       imageRef.current.getLayer()?.batchDraw();
     }
-  }, [layer.adjustments, imageElement, layer.width, layer.height, layer.src]);
+  }, [layer.adjustments, imageElement, layer.width, layer.height, displaySrc]);
 
   if (!layer.visible || !imageElement) {
     return null;
@@ -105,12 +149,24 @@ export const ImageLayerItem: React.FC<ImageLayerItemProps> = React.memo(({
     const node = groupRef.current;
     if (!node) return;
     commitHistory('Transform Layer');
+    const aligned = pixelAlign
+      ? pixelAlignTransform({
+          x: node.x(),
+          y: node.y(),
+          width: layer.width,
+          height: layer.height,
+          scaleX: node.scaleX(),
+          scaleY: node.scaleY(),
+          rotation: node.rotation(),
+        })
+      : null;
     onChange({
-      x: Math.round(node.x()),
-      y: Math.round(node.y()),
+      x: aligned ? aligned.x : Math.round(node.x()),
+      y: aligned ? aligned.y : Math.round(node.y()),
       rotation: Math.round(node.rotation()),
-      scaleX: node.scaleX(),
-      scaleY: node.scaleY(),
+      scaleX: aligned ? aligned.scaleX : node.scaleX(),
+      scaleY: aligned ? aligned.scaleY : node.scaleY(),
+      ...(aligned ? { width: aligned.width, height: aligned.height } : {}),
       skewX: node.skewX(),
       skewY: node.skewY(),
     });

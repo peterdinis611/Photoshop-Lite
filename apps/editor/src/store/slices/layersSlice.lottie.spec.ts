@@ -14,6 +14,7 @@ import { createProjectSlice } from './projectSlice';
 import { createUISlice } from './uiSlice';
 import { createCompsSlice } from './compsSlice';
 import { createPluginsSlice } from './pluginsSlice';
+import { createStudioSlice } from './studioSlice';
 
 vi.mock('../../utils/lottieFiles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/lottieFiles')>();
@@ -38,6 +39,7 @@ function createTestStore() {
     ...createUISlice(...a),
     ...createCompsSlice(...a),
     ...createPluginsSlice(...a),
+    ...createStudioSlice(...a),
   }));
 }
 

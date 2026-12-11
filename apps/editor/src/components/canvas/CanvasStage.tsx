@@ -5,6 +5,7 @@ import { useThrottledCallback } from '@tanstack/react-pacer';
 import { useShallow } from 'zustand/react/shallow';
 import { registerStage, listeningPolicy } from '@photoshop-lite/editor-konva';
 import { useEditorStore } from '../../store/editorStore';
+import { getSelectedIds } from '../../store/helpers';
 import type { EditorLayer } from '../../types/editor';
 import { ImageLayerItem } from './ImageLayerItem';
 import { LottieLayerItem } from './LottieLayerItem';
@@ -15,12 +16,14 @@ import { PathLayerItem } from './PathLayerItem';
 import { GradientLayerItem } from './GradientLayerItem';
 import { AdjustmentLayerItem } from './AdjustmentLayerItem';
 import { GroupLayerItem } from './GroupLayerItem';
+import { VideoLayerItem } from './VideoLayerItem';
 import { applyAdjustmentLayers } from './adjustmentComposite';
 import { CanvasRulers } from './CanvasRulers';
 import { CanvasGrid } from './CanvasGrid';
 // Importing the tools index registers every tool handler (pointer logic lives there)
 import {
   useToolDispatch,
+  recordPointerSample,
   renderSelectionOverlay,
   getTransformerConfig,
   CropOverlay,
@@ -61,6 +64,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     cropSettings,
     layers,
     selectedLayerId,
+    selectedLayerIds,
+    softProof,
     setZoom,
     setPan,
     selectLayer,
@@ -87,6 +92,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       cropSettings: s.cropSettings,
       layers: s.layers,
       selectedLayerId: s.selectedLayerId,
+      selectedLayerIds: s.selectedLayerIds,
+      softProof: s.softProof,
       setZoom: s.setZoom,
       setPan: s.setPan,
       selectLayer: s.selectLayer,
@@ -123,6 +130,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
 
   const [containerSize, setContainerSize] = useState({ width: 1000, height: 700 });
   const [keepRatio, setKeepRatio] = useState(false);
+  /** Shift / ⌘ held → canvas clicks extend the selection. */
+  const additiveHeld = useRef(false);
+  const pickLayer = useCallback(
+    (id: string) => selectLayer(id, { additive: additiveHeld.current }),
+    [selectLayer]
+  );
   const pinchRef = useRef<{
     dist: number;
     midX: number;
@@ -183,6 +196,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setKeepRatio(true);
+      if (e.key === 'Shift' || e.key === 'Meta' || e.key === 'Control') additiveHeld.current = true;
       if (e.code === 'Space' && !isTypingTarget()) {
         // Stop page scroll / button activation — Space is temporary Hand
         e.preventDefault();
@@ -195,11 +209,16 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setKeepRatio(false);
+      if (e.key === 'Shift' || e.key === 'Meta' || e.key === 'Control') additiveHeld.current = false;
       if (e.code === 'Space') {
         session.spacePressed = false;
         session.panning = false;
         ctx.requestRedraw();
       }
+    };
+
+    const clearAdditive = () => {
+      additiveHeld.current = false;
     };
 
     const clearSpacePan = () => {
@@ -213,11 +232,13 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     window.addEventListener('keydown', handleKeyDown, { passive: false });
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('blur', clearSpacePan);
+    window.addEventListener('blur', clearAdditive);
     document.addEventListener('visibilitychange', clearSpacePan);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', clearSpacePan);
+      window.removeEventListener('blur', clearAdditive);
       document.removeEventListener('visibilitychange', clearSpacePan);
     };
   }, [ctx, onToolKeyDown, session]);
@@ -245,18 +266,16 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       return;
     }
 
-    const selectedNode = stage.findOne(`#${selectedLayerId}`);
-    if (selectedNode) {
-      transformer.nodes([selectedNode]);
-      transformer.getLayer()?.batchDraw();
-    } else {
-      transformer.nodes([]);
-    }
+    const nodes = getSelectedIds(useEditorStore.getState())
+      .map((id) => stage.findOne(`#${id}`))
+      .filter((n): n is Konva.Node => !!n);
+    transformer.nodes(nodes);
+    transformer.getLayer()?.batchDraw();
   });
 
   useEffect(() => {
     syncTransformer();
-  }, [selectedLayerId, activeTool, layers, cornerWarpMode]);
+  }, [selectedLayerId, selectedLayerIds, activeTool, layers, cornerWarpMode]);
 
   // Mouse wheel zoom/pan — throttled with TanStack Pacer (~60fps)
   const applyWheel = useThrottledCallback(
@@ -390,6 +409,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     if (snapY !== null) node.y(node.y() + snapY);
   };
 
+  /** CSS approximation of a gamut preview (no real ICC pipeline in the browser canvas). */
+  const softProofFilter =
+    softProof === 'srgb'
+      ? 'saturate(0.92) contrast(0.98)'
+      : softProof === 'display-p3'
+        ? 'saturate(1.12) contrast(1.02) brightness(1.01)'
+        : undefined;
+
   const pointerPolicy = listeningPolicy(activeTool);
 
 
@@ -425,11 +452,18 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       )}
 
       {/* Main Konva Stage — content vs UI split so export matches preview */}
+      <div
+        className="soft-proof-layer"
+        data-soft-proof={softProof}
+        style={softProofFilter ? { filter: softProofFilter } : undefined}
+      >
       <Stage
         ref={setStageRef}
         width={containerSize.width}
         height={containerSize.height}
         listening={pointerPolicy.stageListening}
+        onPointerDown={recordPointerSample}
+        onPointerMove={recordPointerSample}
         onMouseDown={dispatch.onMouseDown}
         onMouseMove={dispatch.onMouseMove}
         onMouseUp={dispatch.onMouseUp}
@@ -473,7 +507,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   layer={layer}
                   members={members}
                   isSelected={layer.id === selectedLayerId}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                 />
               );
             }
@@ -495,7 +529,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   isSelected={isSelected}
                   clipTarget={clipTarget}
                   vectorMaskPath={vectorMaskPath}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -506,7 +540,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -517,7 +551,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -528,7 +562,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -539,7 +573,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -550,7 +584,18 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
+                  onChange={(updates) => updateLayer(layer.id, updates)}
+                />
+              );
+            }
+            if (layer.type === 'video') {
+              return (
+                <VideoLayerItem
+                  key={layer.id}
+                  layer={layer}
+                  isSelected={isSelected}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -561,7 +606,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   key={layer.id}
                   layer={layer}
                   isSelected={isSelected}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                   onChange={(updates) => updateLayer(layer.id, updates)}
                 />
               );
@@ -684,7 +729,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
                   slot={slot}
                   zoom={zoom}
                   isSelected={layer.id === selectedLayerId}
-                  onSelect={() => selectLayer(layer.id)}
+                  onSelect={() => pickLayer(layer.id)}
                 />
               );
             });
@@ -710,9 +755,17 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
             anchorCornerRadius={2 / zoom}
             rotateAnchorOffset={24 / zoom}
             enabledAnchors={anchors}
+            shouldOverdrawWholeArea={getSelectedIds({ layers, selectedLayerId, selectedLayerIds }).length > 1}
           />
         </Layer>
       </Stage>
+      </div>
+
+      {softProof !== 'none' && (
+        <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 font-mono-ui text-[10px] uppercase tracking-[0.18em] px-2 py-0.5 border border-[var(--accent)]/50 bg-[var(--bg-app)]/85 text-[var(--accent-hot)]">
+          Soft proof · {softProof === 'srgb' ? 'sRGB' : 'Display P3'}
+        </div>
+      )}
 
       {/* Floating Crop Control Bar when crop tool is active */}
       {cropSettings.active && (

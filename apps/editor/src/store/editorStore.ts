@@ -13,6 +13,7 @@ import { createProjectSlice } from './slices/projectSlice';
 import { createUISlice } from './slices/uiSlice';
 import { createCompsSlice } from './slices/compsSlice';
 import { createPluginsSlice } from './slices/pluginsSlice';
+import { createStudioSlice } from './slices/studioSlice';
 
 export type { EditorStore, EditorState } from './types';
 
@@ -30,4 +31,5 @@ export const useEditorStore = create<EditorStore>()((...a) => ({
   ...createUISlice(...a),
   ...createCompsSlice(...a),
   ...createPluginsSlice(...a),
+  ...createStudioSlice(...a),
 }));

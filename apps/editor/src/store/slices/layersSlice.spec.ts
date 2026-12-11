@@ -14,6 +14,7 @@ import { createProjectSlice } from './projectSlice';
 import { createUISlice } from './uiSlice';
 import { createCompsSlice } from './compsSlice';
 import { createPluginsSlice } from './pluginsSlice';
+import { createStudioSlice } from './studioSlice';
 import type { ImageLayer } from '@photoshop-lite/shared-types';
 
 function createTestStore() {
@@ -31,6 +32,7 @@ function createTestStore() {
     ...createUISlice(...a),
     ...createCompsSlice(...a),
     ...createPluginsSlice(...a),
+    ...createStudioSlice(...a),
   }));
 }
 

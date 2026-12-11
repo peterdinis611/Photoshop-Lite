@@ -14,6 +14,7 @@ import { createProjectSlice } from './projectSlice';
 import { createUISlice } from './uiSlice';
 import { createCompsSlice } from './compsSlice';
 import { createPluginsSlice } from './pluginsSlice';
+import { createStudioSlice } from './studioSlice';
 
 function createTestStore() {
   return create<EditorStore>()((...a) => ({
@@ -30,6 +31,7 @@ function createTestStore() {
     ...createUISlice(...a),
     ...createCompsSlice(...a),
     ...createPluginsSlice(...a),
+    ...createStudioSlice(...a),
   }));
 }
 

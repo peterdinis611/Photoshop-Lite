@@ -18,6 +18,7 @@ import {
 import Konva from 'konva';
 import { ShapeLayer } from '../../types/editor';
 import { useEditorStore } from '../../store/editorStore';
+import { pixelAlignTransform } from '../../utils/pixelAlign';
 
 interface ShapeLayerItemProps {
   layer: ShapeLayer;
@@ -35,6 +36,7 @@ export const ShapeLayerItem: React.FC<ShapeLayerItemProps> = ({
   const activeTool = useEditorStore((s) => s.activeTool);
   const transformMode = useEditorStore((s) => s.transformMode);
   const commitHistory = useEditorStore((s) => s.commitHistory);
+  const pixelAlign = useEditorStore((s) => s.pixelAlignTransforms);
   const canMove = activeTool === 'select' && !layer.locked;
 
   if (!layer.visible) return null;
@@ -220,12 +222,24 @@ export const ShapeLayerItem: React.FC<ShapeLayerItemProps> = ({
         const node = shapeRef.current;
         if (!node) return;
         commitHistory('Transform Layer');
+        const aligned = pixelAlign
+          ? pixelAlignTransform({
+              x: node.x(),
+              y: node.y(),
+              width: layer.width,
+              height: layer.height,
+              scaleX: node.scaleX(),
+              scaleY: node.scaleY(),
+              rotation: node.rotation(),
+            })
+          : null;
         onChange({
-          x: Math.round(node.x()),
-          y: Math.round(node.y()),
+          x: aligned ? aligned.x : Math.round(node.x()),
+          y: aligned ? aligned.y : Math.round(node.y()),
           rotation: Math.round(node.rotation()),
-          scaleX: node.scaleX(),
-          scaleY: node.scaleY(),
+          scaleX: aligned ? aligned.scaleX : node.scaleX(),
+          scaleY: aligned ? aligned.scaleY : node.scaleY(),
+          ...(aligned ? { width: aligned.width, height: aligned.height } : {}),
           ...(transformMode === 'skew'
             ? { skewX: node.skewX(), skewY: node.skewY() }
             : {}),

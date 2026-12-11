@@ -161,3 +161,32 @@ export function setActionPlaying(value: boolean): void {
 
 /** Max undo snapshots kept in history. */
 export const MAX_HISTORY = 40;
+
+/**
+ * Effective multi-selection: `selectedLayerIds` filtered to live layers, always
+ * containing the primary `selectedLayerId` (other slices set that field directly).
+ */
+export function getSelectedIds(state: {
+  layers: EditorLayer[];
+  selectedLayerId: string | null;
+  selectedLayerIds?: string[];
+}): string[] {
+  const primary = state.selectedLayerId;
+  if (!primary) return [];
+  const live = new Set(state.layers.map((l) => l.id));
+  const ids = (state.selectedLayerIds ?? []).filter((id) => live.has(id));
+  if (!ids.includes(primary)) return [primary];
+  return ids;
+}
+
+/** Stamp each `{{key}}` token in `text` with the matching variable value. */
+export function resolveTextVariables(
+  text: string,
+  variables: Array<{ key: string; value: string }>
+): string {
+  if (!text.includes('{{')) return text;
+  const map = new Map(variables.map((v) => [v.key.trim(), v.value]));
+  return text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (m, key: string) =>
+    map.has(key) ? (map.get(key) as string) : m
+  );
+}

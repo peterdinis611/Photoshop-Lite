@@ -25,6 +25,10 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({ onClose, onFitToScreen }) =>
     clearGuides,
     setShortcutsModalOpen,
     setOnboardingOpen,
+    softProof,
+    setSoftProof,
+    pixelAlignTransforms,
+    setPixelAlignTransforms,
   } = useEditorStore();
 
   return (
@@ -47,6 +51,20 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({ onClose, onFitToScreen }) =>
       </Item>
       <Item onClick={() => { toggleGrid(); onClose(); }} hint="⌘'">
         Pixel Grid {showGrid ? '✓' : ''}
+      </Item>
+      <Item onClick={() => { setPixelAlignTransforms(!pixelAlignTransforms); onClose(); }}>
+        Pixel-align Transforms {pixelAlignTransforms ? '✓' : ''}
+      </Item>
+      <Sep />
+      <Label>Soft Proof</Label>
+      <Item onClick={() => { setSoftProof('none'); onClose(); }}>
+        Off {softProof === 'none' ? '✓' : ''}
+      </Item>
+      <Item onClick={() => { setSoftProof(softProof === 'srgb' ? 'none' : 'srgb'); onClose(); }}>
+        sRGB (approx.) {softProof === 'srgb' ? '✓' : ''}
+      </Item>
+      <Item onClick={() => { setSoftProof(softProof === 'display-p3' ? 'none' : 'display-p3'); onClose(); }}>
+        Display P3 (approx.) {softProof === 'display-p3' ? '✓' : ''}
       </Item>
       <Sep />
       <Label>Guides</Label>

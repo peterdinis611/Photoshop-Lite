@@ -15,12 +15,14 @@ import {
   Shapes,
   Brush,
   Layers,
+  Film,
 } from 'pulsoicon-react';
 import type { ProjectSummaryDto } from '@photoshop-lite/shared-types';
 import { useEditorStore } from '../../../store/editorStore';
 import { loadSampleImages, type SampleImage } from '../../../assets/loadSampleImages';
 import { downloadPsdBlob, exportPsdPartial } from '../../../utils/psdExport';
 import { notify } from '../../../utils/notify';
+import { downloadArtboardsZip } from '../../../utils/exportArtboards';
 import { importAbrFile } from '../../../utils/abrImport';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
@@ -63,8 +65,12 @@ export const FileMenu: React.FC<FileMenuProps> = ({
     convertSelectedToSmartObject,
     placeLinkedSmartObject,
     updateBrushSettings,
+    addVideoLayer,
+    artboards,
+    backgroundColor,
   } = useEditorStore();
   const abrInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const [samples, setSamples] = useState<SampleImage[]>([]);
   useEffect(() => {
@@ -163,6 +169,26 @@ export const FileMenu: React.FC<FileMenuProps> = ({
         onChange={(e) => {
           void importAbr(e.target.files?.[0]);
           e.target.value = '';
+        }}
+      />
+      <Item onClick={() => videoInputRef.current?.click()}>
+        <Film size={13} /> Open / Place Video…
+      </Item>
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          void addVideoLayer(file)
+            .then(() => notify.success('Video layer added'))
+            .catch((err) =>
+              notify.error('Video failed', err instanceof Error ? err.message : undefined)
+            );
+          onClose();
         }}
       />
       <Item onClick={onOpenProject}>
@@ -291,6 +317,23 @@ export const FileMenu: React.FC<FileMenuProps> = ({
         }}
       >
         <FileImage size={13} /> Export PSD…
+      </Item>
+      <Item
+        disabled={artboards.length === 0}
+        onClick={async () => {
+          try {
+            await downloadArtboardsZip(
+              { artboards, canvasWidth, canvasHeight, backgroundColor },
+              `${(projectTitle || 'artboards').replace(/\s+/g, '-')}-artboards.zip`
+            );
+            notify.success('Artboards exported', `${artboards.length} × @1x + @2x PNG`);
+          } catch (err) {
+            notify.error('Artboard export failed', err instanceof Error ? err.message : undefined);
+          }
+          onClose();
+        }}
+      >
+        <Download size={13} /> Export Artboards…
       </Item>
     </MenuPanel>
   );

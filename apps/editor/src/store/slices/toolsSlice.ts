@@ -138,6 +138,7 @@ export const createToolsSlice: StateCreator<EditorStore, [], [], ToolsSlice> = (
     scatter: 0,
     mixAmount: 0.35,
     textureSrc: null,
+    usePressure: true,
   },
 
   brushPresets: loadBrushPresetsFromStorage(),

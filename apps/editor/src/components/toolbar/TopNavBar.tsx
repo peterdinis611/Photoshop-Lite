@@ -264,6 +264,14 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
             ...(node.hasLayerMask && node.layerMaskSrc
               ? { hasLayerMask: true, layerMaskSrc: node.layerMaskSrc }
               : {}),
+            ...(node.styles ? { styles: node.styles } : {}),
+            ...(node.smartObject
+              ? {
+                  smartObject: true,
+                  smartObjectSrc: node.src,
+                  smartObjectInstanceId: node.smartObjectInstanceId,
+                }
+              : {}),
           });
           continue;
         }
@@ -286,6 +294,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
             visible: node.visible,
             blendMode: node.blendMode,
             ...(node.parentGroupId ? { parentGroupId: node.parentGroupId } : {}),
+            ...(node.styles ? { styles: node.styles } : {}),
           });
           continue;
         }

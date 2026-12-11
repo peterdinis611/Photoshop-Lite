@@ -29,3 +29,6 @@ export type { BgRemovalOptions } from './backgroundRemoval';
 
 export { offlineCaption, offlineSegment } from './offlineTransformers';
 export type { OfflineCaptionResult, OfflineSegmentResult } from './offlineTransformers';
+
+export { offlineUpscale, offlineInpaint } from './offlineGenerative';
+export type { OfflineUpscaleResult, OfflineInpaintResult } from './offlineGenerative';

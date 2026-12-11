@@ -39,9 +39,41 @@ function getCanvasCoords(e: StageMouseEvent): Point {
   };
 }
 
+/**
+ * Latest pointer sample. Konva fires `mousedown/move` with MouseEvents (no pressure), while
+ * the Stage's own `pointerdown/move` carry the PointerEvent — we record it here and merge.
+ */
+const lastPointer = { pressure: 0.5, pointerType: 'mouse', tiltX: 0, tiltY: 0 };
+
+export function recordPointerSample(e: { evt: Event }) {
+  const p = e.evt as PointerEvent;
+  if (typeof p.pressure !== 'number') return;
+  lastPointer.pointerType = p.pointerType || 'mouse';
+  lastPointer.pressure = p.pressure > 0 ? p.pressure : 0.5;
+  lastPointer.tiltX = p.tiltX ?? 0;
+  lastPointer.tiltY = p.tiltY ?? 0;
+}
+
 function toToolEvent(e: StageMouseEvent, point: Point): ToolPointerEvent {
   const { evt } = e;
-  return { point, evt, shiftKey: evt.shiftKey, altKey: evt.altKey, metaKey: evt.metaKey };
+  const pe = evt as Partial<PointerEvent>;
+  const native = typeof pe.pressure === 'number' && typeof pe.pointerType === 'string';
+  const sample = native
+    ? {
+        pressure: pe.pressure && pe.pressure > 0 ? pe.pressure : 0.5,
+        pointerType: pe.pointerType as string,
+        tiltX: pe.tiltX ?? 0,
+        tiltY: pe.tiltY ?? 0,
+      }
+    : lastPointer;
+  return {
+    point,
+    evt,
+    pressure: sample.pressure,
+    pointerType: sample.pointerType,
+    tiltX: sample.tiltX,
+    tiltY: sample.tiltY,
+    shiftKey: evt.shiftKey, altKey: evt.altKey, metaKey: evt.metaKey };
 }
 
 /**

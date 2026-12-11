@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   Type,
   Square,
@@ -20,6 +20,7 @@ import {
   PenTool,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../../store/editorStore';
+import { notify } from '../../../utils/notify';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
 import { useMenuActions } from './useMenuActions';
@@ -63,7 +64,13 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
     placeLinkedSmartObject,
     frequencySeparateSelected,
     saveLayerComp,
+    distributeSelectedLayers,
+    markMockupSlot,
+    replaceMockupSlot,
+    selectedLayerIds,
   } = useEditorStore();
+  const mockupInputRef = useRef<HTMLInputElement>(null);
+  const mockupSlotRef = useRef<string>('');
   const { layers, selectedLayerId, selectedLayer, isImageSelected } = useMenuActions(onClose);
 
   const isSmartObject = selectedLayer?.type === 'image' && !!selectedLayer.smartObject;
@@ -160,14 +167,47 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
       >
         <LayersIcon size={13} /> Flatten Image
       </Item>
+      <Label>
+        Align{selectedLayerIds.length > 1 ? ` · ${selectedLayerIds.length} selected` : ''}
+      </Label>
+      {(
+        [
+          ['left', 'Left edges'],
+          ['center', 'Horizontal centers'],
+          ['right', 'Right edges'],
+          ['top', 'Top edges'],
+          ['middle', 'Vertical centers'],
+          ['bottom', 'Bottom edges'],
+        ] as const
+      ).map(([mode, label]) => (
+        <Item
+          key={mode}
+          disabled={!selectedLayerId || isGroup}
+          onClick={() => {
+            alignSelectedLayers(mode);
+            onClose();
+          }}
+        >
+          <AlignHorizontalJustifyCenter size={13} /> {label}
+        </Item>
+      ))}
       <Item
         disabled={!selectedLayerId || isGroup}
         onClick={() => {
-          alignSelectedLayers('center');
+          distributeSelectedLayers('horizontal');
           onClose();
         }}
       >
-        <AlignHorizontalJustifyCenter size={13} /> Align Center
+        <AlignHorizontalJustifyCenter size={13} /> Distribute horizontally
+      </Item>
+      <Item
+        disabled={!selectedLayerId || isGroup}
+        onClick={() => {
+          distributeSelectedLayers('vertical');
+          onClose();
+        }}
+      >
+        <AlignHorizontalJustifyCenter size={13} className="rotate-90" /> Distribute vertically
       </Item>
       <Sep />
       <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) toggleLayerVisibility(selectedLayerId); onClose(); }}>
@@ -213,6 +253,62 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
       <Item disabled={!isSmartObject} onClick={onReplaceSmartObject}>
         <Replace size={13} /> Replace Contents…
       </Item>
+      <Item
+        disabled={!isImageSelected}
+        onClick={() => {
+          const current = selectedLayer?.type === 'image' ? selectedLayer.mockupSlot ?? '' : '';
+          const name = window.prompt('Mockup slot name (empty clears)', current || 'screen');
+          if (name === null) return;
+          markMockupSlot(name);
+          onClose();
+        }}
+      >
+        <Frame size={13} /> Mark as Mockup Slot…
+      </Item>
+      <Item
+        disabled={!layers.some((l) => l.type === 'image' && l.mockupSlot)}
+        onClick={() => {
+          const slots = [
+            ...new Set(
+              layers.flatMap((l) => (l.type === 'image' && l.mockupSlot ? [l.mockupSlot] : []))
+            ),
+          ];
+          const preset =
+            selectedLayer?.type === 'image' && selectedLayer.mockupSlot
+              ? selectedLayer.mockupSlot
+              : slots[0];
+          const name =
+            slots.length === 1
+              ? slots[0]
+              : window.prompt(`Replace which slot? (${slots.join(', ')})`, preset);
+          if (!name || !slots.includes(name)) return;
+          mockupSlotRef.current = name;
+          mockupInputRef.current?.click();
+        }}
+      >
+        <Replace size={13} /> Replace Mockup Slot…
+      </Item>
+      <input
+        ref={mockupInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          const slot = mockupSlotRef.current;
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            replaceMockupSlot(slot, url, img.naturalWidth, img.naturalHeight);
+            notify.success(`Slot “${slot}” replaced`);
+          };
+          img.onerror = () => notify.error('Could not read image');
+          img.src = url;
+          onClose();
+        }}
+      />
       <Item
         disabled={!isSmartObject}
         onClick={() => {

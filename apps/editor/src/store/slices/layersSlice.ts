@@ -1,16 +1,22 @@
 import type { StateCreator } from 'zustand';
 import type { EditorStore } from '../types';
-import type { EditorLayer, ImageLayer, LottieLayer, TextLayer, ShapeLayer, DrawingLayer, PathLayer, PathAnchor, ShapeType, BlendMode, AdjustmentLayer, AdjustmentLayerKind, GradientLayer, GroupLayer } from '../../types/editor';
+import type { EditorLayer, VideoLayer, ImageLayer, LottieLayer, TextLayer, ShapeLayer, DrawingLayer, PathLayer, PathAnchor, ShapeType, BlendMode, AdjustmentLayer, AdjustmentLayerKind, GradientLayer, GroupLayer } from '../../types/editor';
 import { normalizeAnchors, pathBounds } from '../../utils/pathHelpers';
 import { frequencySeparate, booleanFlatPaths, type BooleanOp } from '@photoshop-lite/editor-core';
 import { DEFAULT_ADJUSTMENTS, deepClone, DEFAULT_CURVES, DEFAULT_LEVELS, createLinearGradientDataUrl, createRadialGradientDataUrl } from '@photoshop-lite/editor-core';
 import { exportDocumentToDataUrl } from '@photoshop-lite/editor-konva';
-import { uniqueLayerName, makeId, ADJUSTMENT_LABELS, flattenPathLayer, loadImageElement } from '../helpers';
+import { uniqueLayerName, makeId, ADJUSTMENT_LABELS, flattenPathLayer, loadImageElement, getSelectedIds } from '../helpers';
+import { probeVideo } from '../../utils/videoLayer';
 import { rasterizeLottieFrame } from '../../utils/lottieFiles';
+
+type BaseBlendIf = NonNullable<EditorLayer['blendIf']>;
 
 export interface LayersSlice {
   layers: EditorLayer[];
+  /** Primary (last clicked) layer. */
   selectedLayerId: string | null;
+  /** Full multi-selection; always contains `selectedLayerId` when set. */
+  selectedLayerIds: string[];
   addAdjustmentLayer: (kind: AdjustmentLayerKind) => void;
   addGradientLayerFromDrag: (x1: number, y1: number, x2: number, y2: number) => void;
   convertSelectedToSmartObject: () => void;
@@ -25,7 +31,7 @@ export interface LayersSlice {
   placeGradientFill: (x1: number, y1: number, x2: number, y2: number) => void;
   addLayer: (layer: EditorLayer) => void;
   removeLayer: (id: string) => void;
-  selectLayer: (id: string | null) => void;
+  selectLayer: (id: string | null, opts?: { additive?: boolean }) => void;
   updateLayer: (id: string, updates: Partial<EditorLayer>) => void;
   reorderLayers: (fromIndex: number, toIndex: number) => void;
   duplicateLayer: (id: string) => void;
@@ -57,6 +63,17 @@ export interface LayersSlice {
   ungroupLayer: (id?: string) => void;
   toggleGroupExpanded: (id: string) => void;
   alignSelectedLayers: (mode: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
+  /** Equalise gaps between layers (selection when >2 picked, else siblings). */
+  distributeSelectedLayers: (axis: 'horizontal' | 'vertical') => void;
+  /** Blend If luminance gating; pass undefined to clear. */
+  setLayerBlendIf: (id: string, blendIf: BaseBlendIf | undefined) => void;
+  /** Tag the selected image as a named mockup slot (converts to smart object). */
+  markMockupSlot: (name: string, id?: string) => void;
+  /** Replace every smart object tagged with `slot`. */
+  replaceMockupSlot: (slot: string, src: string, width?: number, height?: number) => void;
+  /** Add a video clip layer from a File or URL. */
+  addVideoLayer: (source: File | string, name?: string) => Promise<void>;
+  updateVideoFrame: (id: string, posterSrc: string, currentTime: number) => void;
   /** Link a path layer to the selected image as a vector mask (clip path). */
   setVectorMaskFromPath: () => void;
 }
@@ -66,11 +83,14 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
 
   selectedLayerId: null,
 
+  selectedLayerIds: [],
+
   addLayer: (layer) => {
     get().commitHistory(`Add ${layer.name}`);
     set((state) => ({
       layers: [...state.layers, layer],
       selectedLayerId: layer.id,
+      selectedLayerIds: [layer.id],
     }));
   },
 
@@ -93,7 +113,27 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
     });
   },
 
-  selectLayer: (id) => set({ selectedLayerId: id }),
+  selectLayer: (id, opts) => {
+    if (id === null) {
+      set({ selectedLayerId: null, selectedLayerIds: [] });
+      return;
+    }
+    if (!opts?.additive) {
+      set({ selectedLayerId: id, selectedLayerIds: [id] });
+      return;
+    }
+    set((state) => {
+      const current = getSelectedIds(state);
+      if (current.includes(id)) {
+        const rest = current.filter((x) => x !== id);
+        return {
+          selectedLayerIds: rest,
+          selectedLayerId: rest.length ? rest[rest.length - 1] : null,
+        };
+      }
+      return { selectedLayerIds: [...current, id], selectedLayerId: id };
+    });
+  },
 
   updateLayer: (id, updates) => {
     set((state) => ({
@@ -1011,8 +1051,8 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
   },
 
   createGroupFromSelection: (ids) => {
-    const { layers, selectedLayerId } = get();
-    const targetIds = ids?.length ? ids : selectedLayerId ? [selectedLayerId] : [];
+    const { layers } = get();
+    const targetIds = ids?.length ? ids : getSelectedIds(get());
     if (targetIds.length === 0) return;
     const members = layers.filter((l) => targetIds.includes(l.id) && l.type !== 'group');
     if (members.length === 0) return;
@@ -1063,6 +1103,7 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
         group,
       ],
       selectedLayerId: groupId,
+      selectedLayerIds: [groupId],
     }));
   },
 
@@ -1129,6 +1170,44 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
     if (!selectedLayerId) return;
     const selected = layers.find((l) => l.id === selectedLayerId);
     if (!selected || selected.type === 'group') return;
+    const boxW = (l: EditorLayer) => l.width * Math.abs(l.scaleX || 1);
+    const boxH = (l: EditorLayer) => l.height * Math.abs(l.scaleY || 1);
+
+    // Multi-select: align everything to the selection's bounding box
+    const multi = getSelectedIds(get())
+      .map((id) => layers.find((l) => l.id === id))
+      .filter((l): l is EditorLayer => !!l && l.type !== 'group');
+    if (multi.length > 1) {
+      const ids = new Set(multi.map((l) => l.id));
+      const minX = Math.min(...multi.map((l) => l.x));
+      const minY = Math.min(...multi.map((l) => l.y));
+      const maxX = Math.max(...multi.map((l) => l.x + boxW(l)));
+      const maxY = Math.max(...multi.map((l) => l.y + boxH(l)));
+      get().commitHistory(`Align ${mode}`);
+      set((state) => ({
+        layers: state.layers.map((l) => {
+          if (!ids.has(l.id)) return l;
+          switch (mode) {
+            case 'left':
+              return { ...l, x: minX };
+            case 'center':
+              return { ...l, x: (minX + maxX) / 2 - boxW(l) / 2 };
+            case 'right':
+              return { ...l, x: maxX - boxW(l) };
+            case 'top':
+              return { ...l, y: minY };
+            case 'middle':
+              return { ...l, y: (minY + maxY) / 2 - boxH(l) / 2 };
+            case 'bottom':
+              return { ...l, y: maxY - boxH(l) };
+            default:
+              return l;
+          }
+        }),
+      }));
+      return;
+    }
+
     const siblings = layers.filter(
       (l) =>
         l.type !== 'group' &&
@@ -1163,6 +1242,181 @@ export const createLayersSlice: StateCreator<EditorStore, [], [], LayersSlice> =
             return l;
         }
       }),
+    }));
+  },
+
+  distributeSelectedLayers: (axis) => {
+    const { layers, selectedLayerId } = get();
+    if (!selectedLayerId) return;
+    const primary = layers.find((l) => l.id === selectedLayerId);
+    if (!primary || primary.type === 'group') return;
+    const picked = getSelectedIds(get());
+    const horizontal = axis === 'horizontal';
+    const size = (l: EditorLayer) =>
+      horizontal ? l.width * Math.abs(l.scaleX || 1) : l.height * Math.abs(l.scaleY || 1);
+    const pos = (l: EditorLayer) => (horizontal ? l.x : l.y);
+
+    const pool =
+      picked.length > 1
+        ? layers.filter((l) => picked.includes(l.id) && l.type !== 'group')
+        : layers.filter(
+            (l) =>
+              l.type !== 'group' &&
+              (l.parentGroupId || null) === (primary.parentGroupId || null)
+          );
+    if (pool.length < 3) return;
+
+    const sorted = [...pool].sort((a, b) => pos(a) - pos(b));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const span = pos(last) + size(last) - pos(first);
+    const total = sorted.reduce((sum, l) => sum + size(l), 0);
+    const gap = (span - total) / (sorted.length - 1);
+
+    const next = new Map<string, number>();
+    let cursor = pos(first);
+    for (const l of sorted) {
+      next.set(l.id, cursor);
+      cursor += size(l) + gap;
+    }
+
+    get().commitHistory(`Distribute ${axis}`);
+    set((state) => ({
+      layers: state.layers.map((l) => {
+        const v = next.get(l.id);
+        if (v === undefined) return l;
+        return horizontal ? { ...l, x: v } : { ...l, y: v };
+      }),
+    }));
+  },
+
+  setLayerBlendIf: (id, blendIf) => {
+    set((state) => ({
+      layers: state.layers.map((l) =>
+        l.id === id ? ({ ...l, blendIf } as EditorLayer) : l
+      ),
+    }));
+  },
+
+  markMockupSlot: (name, id) => {
+    const targetId = id ?? get().selectedLayerId;
+    const layer = get().layers.find((l) => l.id === targetId);
+    if (!layer || layer.type !== 'image') return;
+    const slot = name.trim();
+    get().commitHistory(slot ? `Mockup slot “${slot}”` : 'Clear mockup slot');
+    if (!layer.smartObject) {
+      set((state) => ({
+        layers: state.layers.map((l) =>
+          l.id === layer.id && l.type === 'image'
+            ? {
+                ...l,
+                smartObject: true,
+                smartObjectSrc: l.originalSrc || l.src,
+                smartObjectInstanceId: l.smartObjectInstanceId || `so_${l.id}`,
+              }
+            : l
+        ),
+      }));
+    }
+    set((state) => ({
+      layers: state.layers.map((l) =>
+        l.id === layer.id && l.type === 'image' ? { ...l, mockupSlot: slot || null } : l
+      ),
+    }));
+  },
+
+  replaceMockupSlot: (slot, src, width, height) => {
+    const isSlot = (l: EditorLayer): l is ImageLayer =>
+      l.type === 'image' && l.mockupSlot === slot;
+    const targets = get().layers.filter(isSlot);
+    if (targets.length === 0) return;
+    get().commitHistory(`Replace mockup slot “${slot}”`);
+    set((state) => ({
+      layers: state.layers.map((l) => {
+        if (!isSlot(l)) return l;
+        const updates: Partial<ImageLayer> = {
+          src,
+          originalSrc: src,
+          smartObjectSrc: src,
+          smartObject: true,
+        };
+        if (width && height && width > 0 && height > 0) {
+          // "Fit" the new art inside the slot's existing visual box
+          const boxW = l.width * Math.abs(l.scaleX);
+          const boxH = l.height * Math.abs(l.scaleY);
+          const k = Math.min(boxW / width, boxH / height);
+          updates.width = Math.max(1, Math.round(width * k));
+          updates.height = Math.max(1, Math.round(height * k));
+          updates.scaleX = l.scaleX < 0 ? -1 : 1;
+          updates.scaleY = l.scaleY < 0 ? -1 : 1;
+        }
+        return { ...l, ...updates };
+      }),
+    }));
+    for (const l of get().layers) {
+      if (isSlot(l) && (l.smartFilters || []).length > 0) void get().rebakeSmartFilters(l.id);
+    }
+  },
+
+  addVideoLayer: async (source, name) => {
+    const src = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const label = name || (typeof source === 'string' ? 'Video' : source.name.replace(/\.[^.]+$/, ''));
+    const probe = await probeVideo(src);
+    const state = get();
+    let { canvasWidth, canvasHeight } = state;
+    let w = probe.width;
+    let h = probe.height;
+    let x = 0;
+    let y = 0;
+    if (state.layers.length === 0) {
+      canvasWidth = w;
+      canvasHeight = h;
+      set({ canvasWidth, canvasHeight });
+    } else {
+      const k = Math.min(1, (canvasWidth * 0.85) / w, (canvasHeight * 0.85) / h);
+      w = Math.round(w * k);
+      h = Math.round(h * k);
+      x = Math.round((canvasWidth - w) / 2);
+      y = Math.round((canvasHeight - h) / 2);
+    }
+    const layer: VideoLayer = {
+      id: makeId('video'),
+      name: uniqueLayerName(label, state.layers),
+      type: 'video',
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: 'source-over',
+      x,
+      y,
+      width: w,
+      height: h,
+      scaleX: 1,
+      scaleY: 1,
+      rotation: 0,
+      src,
+      posterSrc: probe.posterSrc,
+      duration: probe.duration,
+      trimStart: 0,
+      trimEnd: probe.duration,
+      currentTime: 0,
+      playing: false,
+      muted: true,
+    };
+    get().commitHistory(`Add ${layer.name}`);
+    set((s) => ({
+      layers: [...s.layers, layer],
+      selectedLayerId: layer.id,
+      selectedLayerIds: [layer.id],
+      isDocumentOpen: true,
+    }));
+  },
+
+  updateVideoFrame: (id, posterSrc, currentTime) => {
+    set((state) => ({
+      layers: state.layers.map((l) =>
+        l.id === id && l.type === 'video' ? { ...l, posterSrc, currentTime } : l
+      ),
     }));
   },
 });

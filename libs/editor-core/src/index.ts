@@ -171,3 +171,11 @@ export {
   flatPathToSvg,
 } from './pathBoolean';
 export type { BooleanOp, FlatPath } from './pathBoolean';
+
+export { computeHistogram } from './histogram';
+export type { HistogramChannels } from './histogram';
+
+export { mergeHdrExposure, mergeFocusStack } from './hdrFocusStack';
+
+export { applyBlendIf, DEFAULT_BLEND_IF } from './blendIf';
+export type { BlendIfRange } from './blendIf';

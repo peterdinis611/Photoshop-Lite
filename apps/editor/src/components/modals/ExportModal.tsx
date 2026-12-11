@@ -8,6 +8,8 @@ import {
   exportSvgDocument,
   exportTiffBlob,
 } from '../../utils/exportExtended';
+import { withResolvedVariables } from '../../utils/dataMerge';
+import { downloadArtboardsZip } from '../../utils/exportArtboards';
 import {
   isAvifEncodeSupported,
   listExportFormats,
@@ -81,6 +83,7 @@ export const ExportModal: React.FC = () => {
     canvasWidth,
     canvasHeight,
     backgroundColor,
+    artboards,
   } = useEditorStore();
 
   const [format, setFormat] = useState<ExportImageFormat>('png');
@@ -152,15 +155,17 @@ export const ExportModal: React.FC = () => {
       }
 
       const rasterFormat = isRasterExportFormat(format) ? format : 'png';
-      const dataUrl = await exportDocumentToDataUrl({
-        format: rasterFormat,
-        quality,
-        scale,
-        transparentBackground: format === 'pdf' ? false : transparentBg,
-        canvasWidth,
-        canvasHeight,
-        backgroundColor,
-      });
+      const dataUrl = await withResolvedVariables(store.variables, () =>
+        exportDocumentToDataUrl({
+          format: rasterFormat,
+          quality,
+          scale,
+          transparentBackground: format === 'pdf' ? false : transparentBg,
+          canvasWidth,
+          canvasHeight,
+          backgroundColor,
+        })
+      );
       const name = fileName || 'artwork';
 
       if (format === 'svg') {
@@ -340,6 +345,30 @@ export const ExportModal: React.FC = () => {
         </div>
 
         <div className="px-5 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-toolbar)] flex items-center justify-end gap-2.5">
+          {artboards.length > 0 && (
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={async () => {
+                setIsExporting(true);
+                setError(null);
+                try {
+                  await downloadArtboardsZip(
+                    { artboards, canvasWidth, canvasHeight, backgroundColor },
+                    `${fileName || 'artboards'}-artboards.zip`
+                  );
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Artboard export failed');
+                } finally {
+                  setIsExporting(false);
+                }
+              }}
+              className="mr-auto px-3 py-2 rounded-[var(--radius-sm)] border border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--accent-hot)] hover:border-[var(--accent)] text-xs font-medium cursor-pointer transition-colors font-mono-ui uppercase tracking-wider"
+              title="PNG @1x and @2x per artboard, zipped"
+            >
+              Artboards .ZIP ({artboards.length})
+            </button>
+          )}
           <button
             onClick={() => setExportModalOpen(false)}
             className="px-4 py-2 rounded-[var(--radius-sm)] text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs font-medium cursor-pointer transition-colors"

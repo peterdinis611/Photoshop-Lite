@@ -90,6 +90,10 @@ export const createProjectSlice: StateCreator<EditorStore, [], [], ProjectSlice>
       actions,
       layerComps,
       timelineFrames,
+      variables,
+      brandKit,
+      softProof,
+      pixelAlignTransforms,
     } = get();
     const project = buildProjectFile({
       title: projectTitle || 'Untitled plate',
@@ -103,6 +107,10 @@ export const createProjectSlice: StateCreator<EditorStore, [], [], ProjectSlice>
       actions,
       layerComps,
       timelineFrames,
+      variables,
+      brandKit,
+      softProof,
+      pixelAlignTransforms,
     });
     downloadProjectFile(project);
     void clearDraft();
@@ -143,7 +151,14 @@ export const createProjectSlice: StateCreator<EditorStore, [], [], ProjectSlice>
         ? structuredClone(project.timelineFrames)
         : [],
       activeLayerCompId: null,
+      selectedLayerIds: [],
+      variables: project.variables ? structuredClone(project.variables) : [],
+      softProof: project.softProof ?? 'none',
+      pixelAlignTransforms: project.pixelAlignTransforms ?? true,
+      // Keep the user's local brand kit when the file carries none
+      ...(project.brandKit ? { brandKit: structuredClone(project.brandKit) } : {}),
     });
+    if (project.brandKit) get().setBrandKit(structuredClone(project.brandKit));
   },
 
   saveProjectToCloud: async () => {

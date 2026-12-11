@@ -1,5 +1,5 @@
 import React, { Activity, Suspense, lazy, startTransition, useEffect, useState, ViewTransition } from 'react';
-import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture, Layers2, Timer, Puzzle } from 'pulsoicon-react';
+import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture, Layers2, Timer, Puzzle, BarChart, Braces, Bookmark } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { DarkroomSpinner } from '../ui/DarkroomSpinner';
 
@@ -34,6 +34,15 @@ const LayerCompsPanel = lazy(() =>
 const TimelinePanel = lazy(() =>
   import('./TimelinePanel').then((m) => ({ default: m.TimelinePanel }))
 );
+const HistogramPanel = lazy(() =>
+  import('./HistogramPanel').then((m) => ({ default: m.HistogramPanel }))
+);
+const VariablesPanel = lazy(() =>
+  import('./VariablesPanel').then((m) => ({ default: m.VariablesPanel }))
+);
+const BrandKitPanel = lazy(() =>
+  import('./BrandKitPanel').then((m) => ({ default: m.BrandKitPanel }))
+);
 const PluginsPanel = lazy(() =>
   import('./PluginsPanel').then((m) => ({ default: m.PluginsPanel }))
 );
@@ -49,6 +58,9 @@ type TabType =
   | 'channels'
   | 'comps'
   | 'timeline'
+  | 'histogram'
+  | 'variables'
+  | 'brand'
   | 'plugins';
 
 const STORAGE_KEY = 'px_sidebar_open';
@@ -70,6 +82,9 @@ const PANELS: { id: TabType; label: string; node: React.ReactNode }[] = [
   { id: 'channels', label: 'Channels', node: <ChannelsPanel /> },
   { id: 'comps', label: 'Comps', node: <LayerCompsPanel /> },
   { id: 'timeline', label: 'Timeline', node: <TimelinePanel /> },
+  { id: 'histogram', label: 'Histogram', node: <HistogramPanel /> },
+  { id: 'variables', label: 'Variables', node: <VariablesPanel /> },
+  { id: 'brand', label: 'Brand', node: <BrandKitPanel /> },
   { id: 'plugins', label: 'Plugins', node: <PluginsPanel /> },
 ];
 
@@ -119,6 +134,9 @@ export const RightSidebar: React.FC = () => {
     { id: 'channels', label: 'Channels', icon: <Aperture size={15} /> },
     { id: 'comps', label: 'Comps', icon: <Layers2 size={15} /> },
     { id: 'timeline', label: 'Timeline', icon: <Timer size={15} /> },
+    { id: 'histogram', label: 'Histogram', icon: <BarChart size={15} /> },
+    { id: 'variables', label: 'Variables', icon: <Braces size={15} /> },
+    { id: 'brand', label: 'Brand', icon: <Bookmark size={15} /> },
     { id: 'plugins', label: 'Plugins', icon: <Puzzle size={15} /> },
   ];
 

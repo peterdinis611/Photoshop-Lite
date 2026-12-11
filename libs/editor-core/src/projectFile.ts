@@ -16,6 +16,10 @@ export function buildProjectFile(params: {
   actions?: ProjectFileData['actions'];
   layerComps?: ProjectFileData['layerComps'];
   timelineFrames?: ProjectFileData['timelineFrames'];
+  variables?: ProjectFileData['variables'];
+  brandKit?: ProjectFileData['brandKit'];
+  softProof?: ProjectFileData['softProof'];
+  pixelAlignTransforms?: ProjectFileData['pixelAlignTransforms'];
 }): ProjectFileData {
   return {
     version: PROJECT_VERSION,
@@ -34,6 +38,12 @@ export function buildProjectFile(params: {
     ...(params.layerComps ? { layerComps: structuredClone(params.layerComps) } : {}),
     ...(params.timelineFrames
       ? { timelineFrames: structuredClone(params.timelineFrames) }
+      : {}),
+    ...(params.variables ? { variables: structuredClone(params.variables) } : {}),
+    ...(params.brandKit ? { brandKit: structuredClone(params.brandKit) } : {}),
+    ...(params.softProof ? { softProof: params.softProof } : {}),
+    ...(typeof params.pixelAlignTransforms === 'boolean'
+      ? { pixelAlignTransforms: params.pixelAlignTransforms }
       : {}),
   };
 }
@@ -89,6 +99,18 @@ export function parseProjectFile(raw: string): ProjectFileData {
     ...(Array.isArray(data.layerComps) ? { layerComps: data.layerComps } : {}),
     ...(Array.isArray(data.timelineFrames)
       ? { timelineFrames: data.timelineFrames }
+      : {}),
+    ...(Array.isArray(data.variables) ? { variables: data.variables } : {}),
+    ...(data.brandKit && typeof data.brandKit === 'object'
+      ? { brandKit: data.brandKit }
+      : {}),
+    ...(data.softProof === 'none' ||
+    data.softProof === 'srgb' ||
+    data.softProof === 'display-p3'
+      ? { softProof: data.softProof }
+      : {}),
+    ...(typeof data.pixelAlignTransforms === 'boolean'
+      ? { pixelAlignTransforms: data.pixelAlignTransforms }
       : {}),
   };
 }

@@ -24,6 +24,7 @@ import {
   Film,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
+import { getSelectedIds } from '../../store/helpers';
 import { BlendMode, EditorLayer } from '../../types/editor';
 import { IMAGE_ACCEPT, loadImageFiles } from '../../utils/loadImageFiles';
 import { SmartFiltersSection } from './SmartFiltersSection';
@@ -117,6 +118,7 @@ export const LayersPanel: React.FC = () => {
   const {
     layers,
     selectedLayerId,
+    selectedLayerIds,
     selectLayer,
     removeLayer,
     duplicateLayer,
@@ -142,6 +144,7 @@ export const LayersPanel: React.FC = () => {
   const [editingName, setEditingName] = useState('');
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId);
+  const selectedSet = new Set(getSelectedIds({ layers, selectedLayerId, selectedLayerIds }));
 
   const reversedLayers = [...layers]
     .map((layer, index) => ({ layer, originalIndex: index }))
@@ -164,6 +167,7 @@ export const LayersPanel: React.FC = () => {
       case 'image':
         return <ImageIcon size={11} className="text-[var(--ink-blue)]" />;
       case 'lottie':
+      case 'video':
         return <Film size={11} className="text-[var(--accent-hot)]" />;
       case 'text':
         return <Type size={11} className="text-[var(--accent-hot)]" />;
@@ -301,17 +305,25 @@ export const LayersPanel: React.FC = () => {
           </div>
         ) : (
           reversedLayers.map(({ layer, originalIndex }) => {
-            const isSelected = layer.id === selectedLayerId;
+            const isSelected = selectedSet.has(layer.id);
+            const isPrimary = layer.id === selectedLayerId;
             const isClippedLayer = !!layer.clippingMaskToId;
             const inGroup = !!layer.parentGroupId && layer.type !== 'group';
 
             return (
               <div
                 key={layer.id}
-                onClick={() => selectLayer(layer.id)}
+                onClick={(e) =>
+                  selectLayer(layer.id, { additive: e.shiftKey || e.metaKey || e.ctrlKey })
+                }
+                aria-selected={isSelected}
                 className={`flex items-center justify-between p-1.5 rounded-[var(--radius-md)] border transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-[var(--accent-dim)] border-[var(--accent)]/55 text-[var(--text-primary)]'
+                    ? `bg-[var(--accent-dim)] text-[var(--text-primary)] ${
+                        isPrimary
+                          ? 'border-[var(--accent)]/70'
+                          : 'border-[var(--accent)]/35 border-dashed'
+                      }`
                     : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 } ${isClippedLayer || inGroup ? 'ml-3 border-l-2 border-l-[var(--accent)]' : ''} ${
                   layer.type === 'group' ? 'border-dashed' : ''
@@ -366,6 +378,14 @@ export const LayersPanel: React.FC = () => {
                           className="px-1 rounded-[2px] bg-[var(--accent)] text-[#1a1208] font-bold leading-[1.3] tracking-normal"
                         >
                           SO
+                        </span>
+                      )}
+                      {layer.type === 'image' && layer.mockupSlot && (
+                        <span
+                          title={`Mockup slot: ${layer.mockupSlot}`}
+                          className="px-1 rounded-[2px] border border-[var(--accent)] text-[var(--accent-hot)] font-bold leading-[1.3] tracking-normal max-w-[5rem] truncate"
+                        >
+                          ◧ {layer.mockupSlot}
                         </span>
                       )}
                       {layer.hasLayerMask && ' · mask'}
@@ -448,6 +468,12 @@ export const LayersPanel: React.FC = () => {
           })
         )}
       </div>
+
+      {selectedSet.size > 1 && (
+        <div className="px-3 py-1 border-t border-[var(--border-subtle)] bg-[var(--accent-dim)] font-mono-ui text-[10px] uppercase tracking-wider text-[var(--accent-hot)]">
+          {selectedSet.size} layers selected · ⇧-click to add
+        </div>
+      )}
 
       <SmartFiltersSection />
 

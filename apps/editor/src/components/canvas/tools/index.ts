@@ -60,7 +60,7 @@ const TOOLS = [
 for (const tool of TOOLS) registerTool(tool);
 
 export { getToolHandler, registerTool, listRegisteredTools } from './registry';
-export { useToolDispatch } from './useToolDispatch';
+export { useToolDispatch, recordPointerSample } from './useToolDispatch';
 export { renderSelectionOverlay } from './selectionTools';
 export { CropOverlay, CropControlBar } from './cropTool';
 export { getTransformerConfig } from './transformTool';

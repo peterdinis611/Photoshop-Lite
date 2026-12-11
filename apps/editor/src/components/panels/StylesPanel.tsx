@@ -1,6 +1,8 @@
 import React from 'react';
 import { Layers, Sparkles } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
+import { BlendIfSection } from './BlendIfSection';
+import { VideoControls } from './VideoControls';
 
 export const StylesPanel: React.FC = () => {
   const { layers, selectedLayerId, updateLayer, canvasWidth, canvasHeight } = useEditorStore();
@@ -35,6 +37,7 @@ export const StylesPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full overflow-y-auto p-3 text-xs text-[var(--text-muted)] gap-4 select-none animate-panel-in">
+      {selectedLayer.type === 'video' && <VideoControls layer={selectedLayer} />}
       <div className="flex flex-col gap-2.5">
         <span className="font-semibold text-[var(--text-faint)] uppercase tracking-wider text-[10px]">
           Transform
@@ -535,6 +538,9 @@ export const StylesPanel: React.FC = () => {
             Bake pattern into pixels (for export)
           </button>
         )}
+      </div>
+      <div className="pb-4">
+        <BlendIfSection layer={selectedLayer} />
       </div>
     </div>
   );

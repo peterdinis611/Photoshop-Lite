@@ -199,6 +199,11 @@ export interface BaseLayer {
   vectorMaskPathId?: string | null;
   /** When set, layer is nested under a group in the flat stack. */
   parentGroupId?: string | null;
+  /** Blend If luminance ranges (this layer + optional underlying). */
+  blendIf?: {
+    thisLayer: [number, number, number, number];
+    underlying?: [number, number, number, number];
+  };
 }
 
 export interface ImageLayer extends BaseLayer {
@@ -218,6 +223,8 @@ export interface ImageLayer extends BaseLayer {
   cameraRaw?: CameraRawSettings;
   /** When true, this SO instance is place-linked (shared smartObjectInstanceId). */
   placeLinked?: boolean;
+  /** Named mockup slot — replace contents via Brand kit / Place Linked. */
+  mockupSlot?: string | null;
 }
 
 /** Bodymovin / Lottie animation layer (JSON or unpacked .lottie). */
@@ -351,6 +358,21 @@ export interface GroupLayer extends BaseLayer {
   childIds: string[];
 }
 
+/** Short video clip as a document layer (browser decode). */
+export interface VideoLayer extends BaseLayer {
+  type: 'video';
+  /** Blob / object URL or data URL of the media */
+  src: string;
+  /** Poster / current scrub frame as PNG data URL for Konva */
+  posterSrc?: string;
+  duration: number;
+  trimStart: number;
+  trimEnd: number;
+  currentTime: number;
+  playing: boolean;
+  muted: boolean;
+}
+
 export type EditorLayer =
   | ImageLayer
   | LottieLayer
@@ -360,7 +382,31 @@ export type EditorLayer =
   | PathLayer
   | AdjustmentLayer
   | GradientLayer
-  | GroupLayer;
+  | GroupLayer
+  | VideoLayer;
+
+/** Document variables for data merge ({{name}} in text layers). */
+export interface DocumentVariable {
+  id: string;
+  key: string;
+  value: string;
+}
+
+export interface BrandKit {
+  id: string;
+  name: string;
+  palettes: string[][];
+  typeStyles: Array<{
+    id: string;
+    name: string;
+    fontFamily: string;
+    fontSize: number;
+    fill: string;
+    fontStyle?: TextLayer['fontStyle'];
+  }>;
+  logos: Array<{ id: string; name: string; src: string }>;
+  updatedAt: string;
+}
 
 export interface PenSettings {
   stroke: string;
@@ -413,6 +459,8 @@ export interface BrushSettings {
   textureSrc?: string | null;
   /** Mixer blend 0–1 when using mixer tool */
   mixAmount?: number;
+  /** Map stylus pressure / tilt to size + opacity (default true). */
+  usePressure?: boolean;
 }
 
 export interface BrushPreset {
@@ -659,4 +707,8 @@ export interface ProjectFileData {
   actions?: EditorAction[];
   layerComps?: LayerComp[];
   timelineFrames?: TimelineFrame[];
+  variables?: DocumentVariable[];
+  brandKit?: BrandKit | null;
+  softProof?: 'none' | 'srgb' | 'display-p3';
+  pixelAlignTransforms?: boolean;
 }

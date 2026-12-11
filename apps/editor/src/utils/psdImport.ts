@@ -1,4 +1,5 @@
-import type { AdjustmentLayerKind, BlendMode, GradientMapStop } from '../types/editor';
+import type { AdjustmentLayerKind, BlendMode, GradientMapStop, LayerStyles } from '../types/editor';
+import { psdEffectsToLayerStyles } from './psdEffects';
 import { DEFAULT_ADJUSTMENTS, DEFAULT_CURVES, DEFAULT_LEVELS } from '@photoshop-lite/editor-core';
 
 export interface PsdImportedImage {
@@ -15,6 +16,10 @@ export interface PsdImportedImage {
   blendMode: BlendMode;
   hasLayerMask?: boolean;
   layerMaskSrc?: string;
+  styles?: LayerStyles;
+  /** From a PSD placedLayer: raster contents embedded as a smart object. */
+  smartObject?: boolean;
+  smartObjectInstanceId?: string;
 }
 
 export interface PsdImportedText {
@@ -33,6 +38,7 @@ export interface PsdImportedText {
   visible: boolean;
   blendMode: BlendMode;
   align: 'left' | 'center' | 'right' | 'justify';
+  styles?: LayerStyles;
 }
 
 export interface PsdImportedAdjustment {
@@ -262,6 +268,7 @@ function collectLayers(
     }
 
     const name = node.name?.trim() || `Layer ${out.length + index + 1}`;
+    const styles = psdEffectsToLayerStyles(node.effects);
     const baseMeta = {
       name,
       ...(parentGroupId ? { parentGroupId } : {}),
@@ -304,6 +311,7 @@ function collectLayers(
         width: w,
         height: h,
         align,
+        ...(styles ? { styles } : {}),
       });
       return;
     }
@@ -318,6 +326,10 @@ function collectLayers(
       src: canvas.toDataURL('image/png'),
       width: canvas.width,
       height: canvas.height,
+      ...(styles ? { styles } : {}),
+      ...(node.placedLayer
+        ? { smartObject: true, smartObjectInstanceId: `psd_${node.placedLayer.id}` }
+        : {}),
       ...(maskCanvas && maskCanvas.width > 0 && maskCanvas.height > 0
         ? {
             hasLayerMask: true,
