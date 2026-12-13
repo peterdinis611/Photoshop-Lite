@@ -162,6 +162,10 @@
         "react-konva": "^19.0.0",
       },
     },
+    "libs/logger": {
+      "name": "@photoshop-lite/logger",
+      "version": "0.0.1",
+    },
     "libs/shared/types": {
       "name": "@photoshop-lite/shared-types",
       "version": "0.0.1",
@@ -447,6 +451,8 @@
     "@photoshop-lite/editor-e2e": ["@photoshop-lite/editor-e2e@workspace:apps/editor-e2e"],
 
     "@photoshop-lite/editor-konva": ["@photoshop-lite/editor-konva@workspace:libs/editor-konva"],
+
+    "@photoshop-lite/logger": ["@photoshop-lite/logger@workspace:libs/logger"],
 
     "@photoshop-lite/shared-types": ["@photoshop-lite/shared-types@workspace:libs/shared/types"],
 

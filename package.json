@@ -24,6 +24,7 @@
     "test:api": "turbo run test --filter=@photoshop-lite/api",
     "test:ai-client": "turbo run test --filter=@photoshop-lite/editor-ai-client",
     "test:konva": "turbo run test --filter=@photoshop-lite/editor-konva",
+    "test:logger": "turbo run test --filter=@photoshop-lite/logger",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "e2e": "turbo run e2e --filter=@photoshop-lite/editor-e2e",

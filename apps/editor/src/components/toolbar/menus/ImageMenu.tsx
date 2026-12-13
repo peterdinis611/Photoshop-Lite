@@ -205,6 +205,7 @@ export const ImageMenu: React.FC<ImageMenuProps> = ({ onClose }) => {
           setImageSizeModalOpen(true);
           onClose();
         }}
+        hint="⌘⌥I"
       >
         <Scaling size={13} /> Image Size… / Optimize
       </Item>
@@ -226,7 +227,7 @@ export const ImageMenu: React.FC<ImageMenuProps> = ({ onClose }) => {
       >
         <Maximize size={13} /> Upscale 4×
       </Item>
-      <Item onClick={() => { setNewCanvasModalOpen(true); onClose(); }}>
+      <Item onClick={() => { setNewCanvasModalOpen(true); onClose(); }} hint="⌘⌥C">
         Canvas Size…
       </Item>
     </MenuPanel>

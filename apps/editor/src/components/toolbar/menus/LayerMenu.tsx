@@ -103,6 +103,7 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           setActiveTool('text');
           onClose();
         }}
+        hint="⌘⇧A"
       >
         <Type size={13} /> New Text Layer
       </Item>
@@ -112,21 +113,22 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           setActiveTool('shape');
           onClose();
         }}
+        hint="⌘⇧U"
       >
         <Square size={13} /> New Shape Layer
       </Item>
       <Sep />
-      <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) duplicateLayer(selectedLayerId); onClose(); }}>
+      <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) duplicateLayer(selectedLayerId); onClose(); }} hint="⌘J">
         <Copy size={13} /> Duplicate Layer
       </Item>
-      <Item disabled={!selectedLayerId} danger onClick={() => { if (selectedLayerId) removeLayer(selectedLayerId); onClose(); }}>
+      <Item disabled={!selectedLayerId} danger onClick={() => { if (selectedLayerId) removeLayer(selectedLayerId); onClose(); }} hint="Del">
         <Trash2 size={13} /> Delete Layer
       </Item>
       <Sep />
-      <Item disabled={selectedIndex < 0 || selectedIndex >= layers.length - 1} onClick={() => moveLayer('up')}>
+      <Item disabled={selectedIndex < 0 || selectedIndex >= layers.length - 1} onClick={() => moveLayer('up')} hint="⌘]">
         <ArrowUp size={13} /> Bring Forward
       </Item>
-      <Item disabled={selectedIndex <= 0} onClick={() => moveLayer('down')}>
+      <Item disabled={selectedIndex <= 0} onClick={() => moveLayer('down')} hint="⌘[">
         <ArrowDown size={13} /> Send Backward
       </Item>
       <Sep />
@@ -137,6 +139,7 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           createGroupFromSelection();
           onClose();
         }}
+        hint="⌘G"
       >
         <FolderPlus size={13} /> Group Layers
       </Item>
@@ -146,6 +149,7 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           ungroupLayer();
           onClose();
         }}
+        hint="⌘⇧G"
       >
         <FolderMinus size={13} /> Ungroup
       </Item>
@@ -155,6 +159,7 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           void mergeDownLayer();
           onClose();
         }}
+        hint="⌘⌥E"
       >
         <Layers2 size={13} /> Merge Down
       </Item>
@@ -164,6 +169,7 @@ export const LayerMenu: React.FC<LayerMenuProps> = ({ onClose, onReplaceSmartObj
           void flattenVisibleLayers();
           onClose();
         }}
+        hint="⌘⇧E"
       >
         <LayersIcon size={13} /> Flatten Image
       </Item>

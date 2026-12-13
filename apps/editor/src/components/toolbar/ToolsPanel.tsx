@@ -356,7 +356,7 @@ export const ToolsPanel: React.FC = () => {
           {
             id: 'transform',
             label: 'Transform',
-            shortcut: 'Shift+T',
+            shortcut: '⌘T',
             icon: <Move3d size={17} />,
           },
           {

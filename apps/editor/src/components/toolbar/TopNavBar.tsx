@@ -113,6 +113,11 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
   const [cloudProjects, setCloudProjects] = useState<ProjectSummaryDto[]>([]);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
+  const placeImageRequestId = useEditorStore((s) => s.placeImageRequestId);
+
+  useEffect(() => {
+    if (placeImageRequestId > 0) fileInputRef.current?.click();
+  }, [placeImageRequestId]);
 
   const {
     zoom,

@@ -45,6 +45,12 @@ export interface UISlice {
   setSecondaryColor: (color: string) => void;
   swapBrushColors: () => void;
   resetBrushColors: () => void;
+  /** Incremented by Mod+O — TopNavBar opens the place-image file picker. */
+  placeImageRequestId: number;
+  requestPlaceImage: () => void;
+  /** Incremented by Tab — RightSidebar toggles open/collapsed. */
+  sidebarToggleRequestId: number;
+  requestToggleSidebar: () => void;
 }
 
 export const createUISlice: StateCreator<EditorStore, [], [], UISlice> = (set, get) => ({
@@ -133,4 +139,14 @@ export const createUISlice: StateCreator<EditorStore, [], [], UISlice> = (set, g
       secondaryColor: '#ece8e1',
       brushSettings: { ...get().brushSettings, color: '#d4923a' },
     }),
+
+  placeImageRequestId: 0,
+
+  requestPlaceImage: () =>
+    set((state) => ({ placeImageRequestId: state.placeImageRequestId + 1 })),
+
+  sidebarToggleRequestId: 0,
+
+  requestToggleSidebar: () =>
+    set((state) => ({ sidebarToggleRequestId: state.sidebarToggleRequestId + 1 })),
 });

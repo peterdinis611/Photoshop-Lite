@@ -17,6 +17,7 @@ Monorepo: Turborepo + Bun. Editor is React + Konva; API is Nest.
 | Pixel algorithms | `libs/editor-core/src/` |
 | Konva filters / listening | `libs/editor-konva/src/` |
 | Shared types | `libs/shared/types/src/editor.types.ts` |
+| Shared logging | `libs/logger/` — `@photoshop-lite/logger` |
 | AI HTTP client | `libs/editor-ai-client/` |
 | API (stock, AI, projects) | `apps/api/src/` |
 

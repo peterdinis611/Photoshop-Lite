@@ -110,15 +110,33 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
       <Sep />
       <Label>Selection</Label>
       <Item
+        disabled={layers.length === 0 && !marqueeSelection}
+        onClick={() => {
+          const { canvasWidth, canvasHeight } = useEditorStore.getState();
+          setMarqueeSelection({
+            x: 0,
+            y: 0,
+            width: canvasWidth,
+            height: canvasHeight,
+            mode: 'rect',
+          });
+          onClose();
+        }}
+        hint="⌘A"
+      >
+        <Square size={13} /> Select All
+      </Item>
+      <Item
         disabled={!marqueeSelection}
         onClick={() => {
           setMarqueeSelection(null);
           onClose();
         }}
+        hint="⌘D"
       >
         <SquareDashed size={13} /> Deselect
       </Item>
-      <Item disabled={!marqueeSelection} onClick={() => runSelectionModify('invert')}>
+      <Item disabled={!marqueeSelection} onClick={() => runSelectionModify('invert')} hint="⌘⇧I">
         Invert Selection
       </Item>
       <Label>Modify</Label>
@@ -130,6 +148,9 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
       </Item>
       <Item disabled={!marqueeSelection} onClick={() => runSelectionModify('feather', 4)}>
         Feather… <span className="text-[var(--text-faint)]">4 px</span>
+      </Item>
+      <Item disabled={!marqueeSelection} onClick={() => runSelectionModify('feather', 8)} hint="⇧F6">
+        Feather… <span className="text-[var(--text-faint)]">8 px</span>
       </Item>
       <Item disabled={!marqueeSelection} onClick={() => runSelectionModify('feather', 12)}>
         Feather… <span className="text-[var(--text-faint)]">12 px</span>
@@ -145,6 +166,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
           setColorRangeModalOpen(true);
           onClose();
         }}
+        hint="⌘⌥⇧C"
       >
         Color Range…
       </Item>
@@ -154,6 +176,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
           setSelectAndMaskModalOpen(true);
           onClose();
         }}
+        hint="⌘⌥R"
       >
         Select and Mask…
       </Item>
@@ -202,6 +225,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
           pathToSelection();
           onClose();
         }}
+        hint="⌘⏎"
       >
         <PenTool size={13} /> Path to Selection
       </Item>
@@ -211,6 +235,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({ onClose }) => {
           strokePathAsDrawing();
           onClose();
         }}
+        hint="⌘⇧⏎"
       >
         <PenTool size={13} /> Stroke Path
       </Item>

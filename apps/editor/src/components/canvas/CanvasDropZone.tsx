@@ -1,4 +1,5 @@
 import React, { startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ImagePlus,
   Upload,
@@ -38,6 +39,81 @@ const PHASE_LABEL: Record<LoadImageProgress['phase'], string> = {
 
 const FORMAT_CHIPS = ['PNG', 'JPEG', 'WEBP', 'GIF', 'AVIF', 'LOTTIE'];
 
+const easeOut = [0.22, 1, 0.36, 1] as const;
+
+const stageVariants = {
+  hidden: { opacity: 0, y: 18, scale: 0.96, filter: 'blur(6px)' },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: {
+      duration: 0.55,
+      ease: easeOut,
+      when: 'beforeChildren',
+      staggerChildren: 0.055,
+      delayChildren: 0.06,
+    },
+  },
+  exit: {
+    opacity: 0,
+    y: -10,
+    scale: 0.98,
+    filter: 'blur(4px)',
+    transition: { duration: 0.28, ease: easeOut },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 12 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.42, ease: easeOut },
+  },
+};
+
+const chipVariants = {
+  hidden: { opacity: 0, y: 6, scale: 0.92 },
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { delay: 0.22 + i * 0.035, duration: 0.35, ease: easeOut },
+  }),
+};
+
+const sampleVariants = {
+  hidden: { opacity: 0, y: 14, scale: 0.94 },
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { delay: 0.32 + i * 0.07, duration: 0.45, ease: easeOut },
+  }),
+};
+
+const markVariants = {
+  hidden: { opacity: 0, scale: 0.6 },
+  show: (i: number) => ({
+    opacity: 0.7,
+    scale: 1,
+    transition: { delay: 0.12 + i * 0.05, duration: 0.4, ease: easeOut },
+  }),
+};
+
+const reducedStage = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.15 } },
+};
+
+const reducedItem = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1 },
+};
+
 export const CanvasDropZone: React.FC<CanvasDropZoneProps> = ({ onImagesAdded }) => {
   const layersCount = useEditorStore((s) => s.layers.length);
   const isDocumentOpen = useEditorStore((s) => s.isDocumentOpen);
@@ -50,6 +126,7 @@ export const CanvasDropZone: React.FC<CanvasDropZoneProps> = ({ onImagesAdded })
   const setStockModalOpen = useEditorStore((s) => s.setStockModalOpen);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
+  const reduceMotion = useReducedMotion();
   const [isDragging, setIsDragging] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [progress, setProgress] = useState<LoadImageProgress | null>(null);
@@ -204,17 +281,28 @@ export const CanvasDropZone: React.FC<CanvasDropZoneProps> = ({ onImagesAdded })
 
   const showEmpty = isEmpty && !isDragging && !isImporting;
   const showOverlay = isDragging || isImporting;
-
-  if (!showEmpty && !showOverlay && !error) return null;
+  const showRoot = isEmpty || showOverlay || !!error;
+  const interactive = showEmpty || showOverlay;
 
   const percent = progress?.percent ?? (isImporting ? 8 : 0);
+  const stage = reduceMotion ? reducedStage : stageVariants;
+  const item = reduceMotion ? reducedItem : itemVariants;
 
   return (
-    <div
+    <AnimatePresence>
+      {showRoot && (
+    <motion.div
+      key="canvas-drop-root"
       className={`canvas-drop-root absolute inset-0 z-30 flex items-center justify-center ${
-        showEmpty || showOverlay ? 'pointer-events-auto' : 'pointer-events-none'
+        interactive ? 'pointer-events-auto' : 'pointer-events-none'
       }`}
       data-testid="canvas-drop-zone"
+      initial={false}
+      exit={
+        reduceMotion
+          ? { opacity: 0, transition: { duration: 0.15 } }
+          : { opacity: 0, filter: 'blur(4px)', transition: { duration: 0.32, ease: easeOut } }
+      }
     >
       <input
         ref={fileInputRef}
@@ -225,178 +313,280 @@ export const CanvasDropZone: React.FC<CanvasDropZoneProps> = ({ onImagesAdded })
         onChange={onBrowse}
       />
 
-      {showEmpty && (
-        <div className="drop-empty drop-empty--wide relative select-none">
-          <div className="drop-empty-orbit" aria-hidden />
-          <div className="drop-empty-frame" aria-hidden />
-          <div className="drop-empty-marks" aria-hidden>
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
+      <AnimatePresence mode="wait">
+        {showEmpty && (
+          <motion.div
+            key="empty-stage"
+            className="drop-empty drop-empty--wide relative select-none"
+            variants={stage}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+          >
+            <div className="drop-empty-orbit" aria-hidden />
+            <div className="drop-empty-sheen" aria-hidden />
+            <div className="drop-empty-frame" aria-hidden />
 
-          <div className="relative px-8 py-9 text-center">
-            <div className="drop-empty-icon mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--accent)] shadow-[0_0_28px_var(--accent-glow)]">
-              <ImagePlus size={26} strokeWidth={1.8} />
-            </div>
-
-            <p className="font-mono-ui text-[10px] uppercase tracking-[0.18em] text-[var(--accent-hot)]">
-              Empty stage
-            </p>
-            <h2 className="mt-2 font-display text-[1.55rem] font-extrabold tracking-tight text-[var(--text-primary)]">
-              Drop images or Lottie
-            </h2>
-            <p className="mx-auto mt-2 max-w-[34ch] text-[13px] leading-relaxed text-[var(--text-muted)]">
-              Photos, .json Lottie, or .lottie packs. The document sizes to your first file — or
-              start blank and build layers.
-            </p>
-
-            <div className="drop-format-row">
-              {FORMAT_CHIPS.map((f) => (
-                <span key={f} className="drop-format-chip">
-                  {f}
-                </span>
+            <div className="drop-empty-marks" aria-hidden>
+              {[0, 1, 2, 3].map((i) => (
+                <motion.span
+                  key={i}
+                  custom={i}
+                  variants={reduceMotion ? reducedItem : markVariants}
+                  initial="hidden"
+                  animate="show"
+                />
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                className="dock-export !min-h-[36px]"
-                onClick={() => fileInputRef.current?.click()}
+            <div className="relative px-8 py-9 text-center">
+              <motion.div
+                variants={item}
+                className="drop-empty-icon mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--accent)] shadow-[0_0_28px_var(--accent-glow)]"
               >
-                <Upload size={14} strokeWidth={2.4} />
-                Browse files
-              </button>
-              <button
-                type="button"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-toolbar)] px-3 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-                onClick={() => setNewCanvasModalOpen(true)}
-              >
-                <Layers size={14} />
-                New canvas
-              </button>
-              <button
-                type="button"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-toolbar)] px-3 text-[12px] font-medium text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] cursor-pointer"
-                onClick={() => void pasteFromClipboard()}
-              >
-                <ClipboardPaste size={14} />
-                Paste
-              </button>
-              <button
-                type="button"
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[var(--radius-sm)] border border-[rgba(212,146,58,0.4)] bg-[var(--accent-dim)] px-3 text-[12px] font-medium text-[var(--accent-hot)] hover:brightness-110 cursor-pointer"
-                onClick={() => setStockModalOpen(true)}
-              >
-                <Images size={14} />
-                Stock & CC
-              </button>
-            </div>
+                <ImagePlus size={26} strokeWidth={1.8} />
+              </motion.div>
 
-            <div className="drop-quick-row">
-              <button
-                type="button"
-                className="drop-quick-btn"
-                onClick={() => {
-                  addTextLayer();
-                  setActiveTool('text');
-                }}
+              <motion.p
+                variants={item}
+                className="font-mono-ui text-[10px] uppercase tracking-[0.18em] text-[var(--accent-hot)]"
               >
-                <Type size={13} /> Add text
-              </button>
-              <button
-                type="button"
-                className="drop-quick-btn"
-                onClick={() => {
-                  addShapeLayer('rectangle');
-                  setActiveTool('shape');
-                }}
+                Empty stage
+              </motion.p>
+              <motion.h2
+                variants={item}
+                className="mt-2 font-display text-[1.55rem] font-extrabold tracking-tight text-[var(--text-primary)]"
               >
-                <Square size={13} /> Add shape
-              </button>
-            </div>
+                Drop images or Lottie
+              </motion.h2>
+              <motion.p
+                variants={item}
+                className="mx-auto mt-2 max-w-[34ch] text-[13px] leading-relaxed text-[var(--text-muted)]"
+              >
+                Photos, .json Lottie, or .lottie packs. The document sizes to your first file — or
+                start blank and build layers.
+              </motion.p>
 
-            <div className="drop-samples">
-              {samples.map((s) => (
-                <button
-                  key={s.id}
+              <motion.div variants={item} className="drop-format-row">
+                {FORMAT_CHIPS.map((f, i) => (
+                  <motion.span
+                    key={f}
+                    className="drop-format-chip"
+                    custom={i}
+                    variants={reduceMotion ? reducedItem : chipVariants}
+                    initial="hidden"
+                    animate="show"
+                    whileHover={reduceMotion ? undefined : { y: -2, borderColor: 'rgba(212,146,58,0.55)' }}
+                  >
+                    {f}
+                  </motion.span>
+                ))}
+              </motion.div>
+
+              <motion.div
+                variants={item}
+                className="mt-6 flex flex-wrap items-center justify-center gap-2"
+              >
+                <motion.button
                   type="button"
-                  className="drop-sample-card"
-                  onClick={() => loadSample(s.id)}
-                  title={s.description}
+                  className="dock-export drop-cta-browse !min-h-[36px]"
+                  onClick={() => fileInputRef.current?.click()}
+                  whileHover={reduceMotion ? undefined : { scale: 1.03, y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 >
-                  <img src={s.dataUrl} alt="" draggable={false} />
-                  <span>{s.name}</span>
+                  <Upload size={14} strokeWidth={2.4} />
+                  Browse files
+                </motion.button>
+                <motion.button
+                  type="button"
+                  className="drop-action-btn"
+                  onClick={() => setNewCanvasModalOpen(true)}
+                  whileHover={reduceMotion ? undefined : { y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                >
+                  <Layers size={14} />
+                  New canvas
+                </motion.button>
+                <motion.button
+                  type="button"
+                  className="drop-action-btn"
+                  onClick={() => void pasteFromClipboard()}
+                  whileHover={reduceMotion ? undefined : { y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                >
+                  <ClipboardPaste size={14} />
+                  Paste
+                </motion.button>
+                <motion.button
+                  type="button"
+                  className="drop-action-btn drop-action-btn--accent"
+                  onClick={() => setStockModalOpen(true)}
+                  whileHover={reduceMotion ? undefined : { y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                >
+                  <Images size={14} />
+                  Stock & CC
+                </motion.button>
+              </motion.div>
+
+              <motion.div variants={item} className="drop-quick-row">
+                <button
+                  type="button"
+                  className="drop-quick-btn"
+                  onClick={() => {
+                    addTextLayer();
+                    setActiveTool('text');
+                  }}
+                >
+                  <Type size={13} /> Add text
                 </button>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  className="drop-quick-btn"
+                  onClick={() => {
+                    addShapeLayer('rectangle');
+                    setActiveTool('shape');
+                  }}
+                >
+                  <Square size={13} /> Add shape
+                </button>
+              </motion.div>
 
-            <p className="mt-5 font-mono-ui text-[10px] text-[var(--text-faint)]">
-              Tip · File → Open Image · paste screenshot · up to ~8K edge
-            </p>
-          </div>
-        </div>
-      )}
-
-      {showOverlay && (
-        <div
-          className={`drop-active-veil absolute inset-0 flex items-center justify-center ${
-            isImporting ? 'drop-active-veil--busy' : 'drop-active-veil--armed'
-          }`}
-        >
-          <div className={`drop-active-card ${isImporting ? 'drop-active-card--developing' : ''}`}>
-            <div className="drop-active-ring" aria-hidden />
-            {isImporting && <div className="drop-scanline" aria-hidden />}
-            {isImporting && <div className="drop-grain" aria-hidden />}
-
-            <div className={`drop-active-icon ${isImporting ? 'drop-active-icon--spin' : ''}`}>
-              {isImporting ? (
-                <Aperture size={28} strokeWidth={1.7} className="text-[var(--accent)]" />
-              ) : (
-                <Upload size={28} strokeWidth={1.8} className="text-[var(--accent)]" />
-              )}
-            </div>
-
-            <p className="mt-3 font-display text-lg font-bold text-[var(--text-primary)]">
-              {isImporting ? 'Developing…' : 'Release to add layers'}
-            </p>
-            <p className="mt-1 font-mono-ui text-[10px] uppercase tracking-[0.14em] text-[var(--accent-hot)]">
-              {isImporting
-                ? progress
-                  ? PHASE_LABEL[progress.phase]
-                  : 'Importing plates'
-                : 'Darkroom intake'}
-            </p>
-
-            {isImporting && (
-              <div className="drop-progress mt-4 w-full">
-                <div className="drop-progress-meta">
-                  <span className="truncate">
-                    {progress
-                      ? `${progress.index + 1}/${progress.total} · ${progress.fileName}`
-                      : 'Preparing…'}
-                  </span>
-                  <span className="font-mono-ui tabular-nums">{percent}%</span>
-                </div>
-                <div className="drop-progress-track">
-                  <div
-                    className="drop-progress-fill"
-                    style={{ width: `${Math.max(4, percent)}%` }}
-                  />
-                </div>
+              <div className="drop-samples">
+                {samples.map((s, i) => (
+                  <motion.button
+                    key={s.id}
+                    type="button"
+                    className="drop-sample-card"
+                    custom={i}
+                    variants={reduceMotion ? reducedItem : sampleVariants}
+                    initial="hidden"
+                    animate="show"
+                    whileHover={
+                      reduceMotion
+                        ? undefined
+                        : { y: -4, scale: 1.02, transition: { duration: 0.2 } }
+                    }
+                    whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                    onClick={() => loadSample(s.id)}
+                    title={s.description}
+                  >
+                    <span className="drop-sample-media">
+                      <img src={s.dataUrl} alt="" draggable={false} />
+                    </span>
+                    <span>{s.name}</span>
+                  </motion.button>
+                ))}
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {error && (
-        <div className="drop-toast absolute bottom-6 left-1/2 z-40 -translate-x-1/2">
-          {error}
-        </div>
+              <motion.p
+                variants={item}
+                className="mt-5 font-mono-ui text-[10px] text-[var(--text-faint)]"
+              >
+                Tip · File → Open Image · paste screenshot · up to ~8K edge
+              </motion.p>
+            </div>
+          </motion.div>
+        )}
+
+        {showOverlay && (
+          <motion.div
+            key={isImporting ? 'importing' : 'dragging'}
+            className={`drop-active-veil absolute inset-0 flex items-center justify-center ${
+              isImporting ? 'drop-active-veil--busy' : 'drop-active-veil--armed'
+            }`}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, backdropFilter: 'blur(0px)' }}
+            animate={
+              reduceMotion
+                ? { opacity: 1 }
+                : { opacity: 1, backdropFilter: 'blur(8px)' }
+            }
+            exit={
+              reduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, backdropFilter: 'blur(0px)', transition: { duration: 0.2 } }
+            }
+            transition={{ duration: 0.28, ease: easeOut }}
+          >
+            <motion.div
+              className={`drop-active-card ${isImporting ? 'drop-active-card--developing' : ''}`}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.94 }}
+              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+              transition={{ duration: 0.4, ease: easeOut }}
+            >
+              <div className="drop-active-ring" aria-hidden />
+              {isImporting && <div className="drop-scanline" aria-hidden />}
+              {isImporting && <div className="drop-grain" aria-hidden />}
+
+              <div className={`drop-active-icon ${isImporting ? 'drop-active-icon--spin' : ''}`}>
+                {isImporting ? (
+                  <Aperture size={28} strokeWidth={1.7} className="text-[var(--accent)]" />
+                ) : (
+                  <Upload size={28} strokeWidth={1.8} className="text-[var(--accent)]" />
+                )}
+              </div>
+
+              <p className="mt-3 font-display text-lg font-bold text-[var(--text-primary)]">
+                {isImporting ? 'Developing…' : 'Release to add layers'}
+              </p>
+              <p className="mt-1 font-mono-ui text-[10px] uppercase tracking-[0.14em] text-[var(--accent-hot)]">
+                {isImporting
+                  ? progress
+                    ? PHASE_LABEL[progress.phase]
+                    : 'Importing plates'
+                  : 'Darkroom intake'}
+              </p>
+
+              <AnimatePresence>
+                {isImporting && (
+                  <motion.div
+                    className="drop-progress mt-4 w-full"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.28, ease: easeOut }}
+                  >
+                    <div className="drop-progress-meta">
+                      <span className="truncate">
+                        {progress
+                          ? `${progress.index + 1}/${progress.total} · ${progress.fileName}`
+                          : 'Preparing…'}
+                      </span>
+                      <span className="font-mono-ui tabular-nums">{percent}%</span>
+                    </div>
+                    <div className="drop-progress-track">
+                      <motion.div
+                        className="drop-progress-fill"
+                        initial={false}
+                        animate={{ width: `${Math.max(4, percent)}%` }}
+                        transition={{ duration: 0.28, ease: easeOut }}
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            key="drop-error"
+            className="drop-toast absolute bottom-6 left-1/2 z-40 -translate-x-1/2"
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.32, ease: easeOut }}
+          >
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
       )}
-    </div>
+    </AnimatePresence>
   );
 };

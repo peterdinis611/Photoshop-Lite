@@ -104,6 +104,7 @@ export const RightSidebar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(readOpenPreference);
   const [railTip, setRailTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const { aiStatus, isRecordingAction } = useEditorStore();
+  const sidebarToggleRequestId = useEditorStore((s) => s.sidebarToggleRequestId);
 
   useEffect(() => {
     try {
@@ -112,6 +113,12 @@ export const RightSidebar: React.FC = () => {
       /* ignore */
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (sidebarToggleRequestId > 0) {
+      setIsOpen((open) => !open);
+    }
+  }, [sidebarToggleRequestId]);
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode; badge?: boolean }[] = [
     { id: 'layers', label: 'Layers', icon: <Layers size={15} /> },

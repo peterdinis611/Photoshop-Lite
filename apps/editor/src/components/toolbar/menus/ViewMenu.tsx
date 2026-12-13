@@ -46,7 +46,7 @@ export const ViewMenu: React.FC<ViewMenuProps> = ({ onClose, onFitToScreen }) =>
         Zoom Out
       </Item>
       <Sep />
-      <Item onClick={() => { toggleRulers(); onClose(); }} hint="⌘;">
+      <Item onClick={() => { toggleRulers(); onClose(); }} hint="⌘R">
         Rulers {showRulers ? '✓' : ''}
       </Item>
       <Item onClick={() => { toggleGrid(); onClose(); }} hint="⌘'">

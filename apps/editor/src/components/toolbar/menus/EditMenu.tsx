@@ -74,7 +74,7 @@ export const EditMenu: React.FC<EditMenuProps> = ({ onClose }) => {
         <Redo2 size={13} /> Redo
       </Item>
       <Sep />
-      <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) duplicateLayer(selectedLayerId); onClose(); }} hint="⌘D">
+      <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) duplicateLayer(selectedLayerId); onClose(); }} hint="⌘J">
         <Copy size={13} /> Duplicate
       </Item>
       <Item disabled={!selectedLayerId} danger onClick={() => { if (selectedLayerId) removeLayer(selectedLayerId); onClose(); }} hint="Del">
@@ -98,10 +98,10 @@ export const EditMenu: React.FC<EditMenuProps> = ({ onClose }) => {
       <Item disabled={!selectedLayer} onClick={() => flip('v')}>
         <FlipVertical size={13} /> Flip Vertical
       </Item>
-      <Item disabled={!selectedLayer} onClick={() => rotateLayer(90)}>
+      <Item disabled={!selectedLayer} onClick={() => rotateLayer(90)} hint="⌘⌥→">
         <RotateCw size={13} /> Rotate 90° CW
       </Item>
-      <Item disabled={!selectedLayer} onClick={() => rotateLayer(-90)}>
+      <Item disabled={!selectedLayer} onClick={() => rotateLayer(-90)} hint="⌘⌥←">
         <RotateCcw size={13} /> Rotate 90° CCW
       </Item>
       <Item disabled={!selectedLayer} onClick={centerLayer}>
