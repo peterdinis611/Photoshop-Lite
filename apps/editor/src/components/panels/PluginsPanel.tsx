@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { Puzzle, Plus, Play, Trash2 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 
-const STARTER = `// api: getState, selectLayer, updateLayer, duplicateLayer,
-//      addAdjustmentLayer, setActiveTool, commitHistory, notify
-const { layers } = api.getState();
-api.notify.success('Layers: ' + layers.length);`;
+const STARTER = `// Sandboxed api (whitelist only — no keys, fetch, or localStorage)
+// await api.getState() → public canvas snapshot
+const state = await api.getState();
+api.notify.success('Layers: ' + state.layers.length);`;
 
 export const PluginsPanel: React.FC = () => {
   const plugins = useEditorStore((s) => s.plugins);
@@ -80,7 +80,7 @@ export const PluginsPanel: React.FC = () => {
       <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
         {plugins.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-24 text-[var(--text-faint)] text-center px-4">
-            No saved plugins. Scripts run locally with a small editor API.
+            No saved plugins. Scripts run in a sandboxed iframe with a whitelist API.
           </div>
         ) : (
           plugins.map((p) => (

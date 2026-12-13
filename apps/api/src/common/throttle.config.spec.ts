@@ -71,6 +71,7 @@ describe('buildThrottlerOptions', () => {
       delete process.env[k];
     }
     expect(ThrottlePresets.ai.ai.limit).toBe(20);
+    expect(ThrottlePresets.ai.default.limit).toBe(120);
     expect(ThrottlePresets.stock.stock.limit).toBe(60);
     expect(ThrottlePresets.catalog.catalog.limit).toBe(90);
     expect(ThrottlePresets.read.read.limit).toBe(180);

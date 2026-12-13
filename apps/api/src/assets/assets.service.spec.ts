@@ -55,7 +55,7 @@ describe('AssetsService', () => {
     });
   });
 
-  it('rejects empty / svg payloads', async () => {
+  it('rejects empty / svg / non-image payloads (magic-byte sniff)', async () => {
     await runWithWorkspaceAsync(WS_A, async () => {
       await expect(
         service.upload({ dataBase64: '', fileName: 'x.png', mimeType: 'image/png' })
@@ -66,6 +66,15 @@ describe('AssetsService', () => {
           dataBase64: 'data:image/svg+xml;base64,PHN2Zy4uLj4=',
           fileName: 'x.svg',
           mimeType: 'image/svg+xml',
+        })
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      // Declared image/png but bytes are plain text
+      await expect(
+        service.upload({
+          dataBase64: `data:image/png;base64,${Buffer.from('not-an-image-file!!').toString('base64')}`,
+          fileName: 'fake.png',
+          mimeType: 'image/png',
         })
       ).rejects.toBeInstanceOf(BadRequestException);
     });

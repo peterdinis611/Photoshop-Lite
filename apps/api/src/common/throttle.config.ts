@@ -82,10 +82,10 @@ function bucketMap(): Record<string, NamedLimit> {
  * Import and spread: `@Throttle(ThrottlePresets.stock)`.
  */
 export const ThrottlePresets = {
-  /** Heavy AI inference. */
+  /** Heavy AI inference — per-IP AI bucket + default IP ceiling. */
   get ai(): Record<string, NamedLimit> {
     const b = bucketMap();
-    return { ai: b.ai };
+    return { default: b.default, ai: b.ai };
   },
   /** Stock search + remote image fetch. */
   get stock(): Record<string, NamedLimit> {

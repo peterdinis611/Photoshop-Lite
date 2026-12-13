@@ -6,26 +6,54 @@ import * as express from 'express';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // Disable Nest's default body parser so we can apply per-route size limits.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
 
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new GlobalExceptionFilter());
+
+  // Behind reverse proxies (Vercel / Railway / nginx) so req.ip is the client.
+  const expressApp = app.getHttpAdapter().getInstance() as express.Express;
+  expressApp.set('trust proxy', 1);
 
   const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4200')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
 
+  if (corsOrigins.includes('*')) {
+    throw new Error(
+      'CORS_ORIGINS=* is not allowed with credentials. List explicit origins (e.g. https://app.example.com).'
+    );
+  }
+
   app.enableCors({
-    origin: corsOrigins.length === 1 && corsOrigins[0] === '*' ? true : corsOrigins,
+    origin: corsOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Workspace-Id'],
   });
 
-  // Cloud project / asset payloads (base64) — capped to reduce DoS surface
-  const bodyLimit = process.env.JSON_BODY_LIMIT || '40mb';
-  app.use(express.json({ limit: bodyLimit }));
-  app.use(express.urlencoded({ limit: bodyLimit, extended: true }));
+  const largeLimit = process.env.JSON_BODY_LIMIT_LARGE || '40mb';
+  const defaultLimit = process.env.JSON_BODY_LIMIT || '1mb';
+
+  // Large payloads only on project / asset write routes (full path includes /api prefix).
+  app.use('/api/projects', express.json({ limit: largeLimit }));
+  app.use('/api/assets', express.json({ limit: largeLimit }));
+  app.use(express.json({ limit: defaultLimit }));
+  app.use(express.urlencoded({ limit: defaultLimit, extended: true }));
+
+  // Basic security headers (API has no helmet dep — keep minimal).
+  app.use((
+    _req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
 
   const PORT = process.env.PORT || 3001;
   await app.listen(PORT);

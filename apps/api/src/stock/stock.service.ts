@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   StockFetchResponseDto,
   StockPhotoItem,
@@ -6,44 +6,14 @@ import type {
   StockSearchResponseDto,
 } from '@photoshop-lite/shared-types';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import {
+  assertAllowedImageProxyUrl,
+  safeFetchImageBinary,
+} from '../common/safe-fetch';
 
 const STOCK_TTL_MS = 1000 * 60 * 30; // 30m
 const STOCK_FETCH_TTL_MS = 1000 * 60 * 60; // 1h
 const FETCH_MAX_BYTES = 12 * 1024 * 1024;
-
-/** Hosts we will proxy for canvas place (Unsplash / Pexels / common CC CDNs). */
-const FETCH_HOST_ALLOW = [
-  'images.unsplash.com',
-  'plus.unsplash.com',
-  'images.pexels.com',
-  'www.pexels.com',
-  'api.openverse.org',
-  'upload.wikimedia.org',
-  'live.staticflickr.com',
-  'farm1.staticflickr.com',
-  'farm2.staticflickr.com',
-  'farm3.staticflickr.com',
-  'farm4.staticflickr.com',
-  'farm5.staticflickr.com',
-  'farm6.staticflickr.com',
-  'farm7.staticflickr.com',
-  'farm8.staticflickr.com',
-  'farm9.staticflickr.com',
-  'c1.staticflickr.com',
-  'c2.staticflickr.com',
-  'i.imgur.com',
-  'cdn.pixabay.com',
-  'images.rawpixel.com',
-  'openverse.org',
-  // Free catalog (Poly Haven / Picsum / DiceBear)
-  'cdn.polyhaven.com',
-  'dl.polyhaven.com',
-  'api.polyhaven.com',
-  'picsum.photos',
-  'fastly.picsum.photos',
-  'i.picsum.photos',
-  'api.dicebear.com',
-];
 
 @Injectable()
 export class StockService {
@@ -85,30 +55,7 @@ export class StockService {
   }
 
   assertAllowedImageUrl(rawUrl: string): URL {
-    let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      throw new BadRequestException('Invalid image URL');
-    }
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new BadRequestException('Only http(s) image URLs are allowed');
-    }
-    const host = parsed.hostname.toLowerCase();
-    const allowed =
-      FETCH_HOST_ALLOW.some((h) => host === h || host.endsWith(`.${h}`)) ||
-      host.endsWith('.unsplash.com') ||
-      host.endsWith('.pexels.com') ||
-      host.endsWith('.staticflickr.com') ||
-      host.endsWith('.wikimedia.org') ||
-      host.endsWith('.openverse.org') ||
-      host.endsWith('.polyhaven.com') ||
-      host.endsWith('.picsum.photos') ||
-      host.endsWith('.dicebear.com');
-    if (!allowed) {
-      throw new BadRequestException(`Host not allowed for stock fetch: ${host}`);
-    }
-    return parsed;
+    return assertAllowedImageProxyUrl(rawUrl);
   }
 
   /** Binary proxy for img src / catalog thumbs (allowlisted hosts only). */
@@ -118,26 +65,9 @@ export class StockService {
     return this.cache.wrap(
       cacheKey,
       async () => {
-        const res = await fetch(parsed.toString(), {
-          headers: {
-            Accept: 'image/*,*/*;q=0.8',
-            'User-Agent': 'PhotoshopLiteStockProxy/1.0',
-          },
-          redirect: 'follow',
+        const { buffer, contentType } = await safeFetchImageBinary(parsed.toString(), {
+          maxBytes: FETCH_MAX_BYTES,
         });
-        if (!res.ok) {
-          throw new BadRequestException(`Upstream image HTTP ${res.status}`);
-        }
-        const contentType = (res.headers.get('content-type') || 'image/jpeg')
-          .split(';')[0]
-          .trim();
-        if (!contentType.startsWith('image/')) {
-          throw new BadRequestException(`Not an image (${contentType})`);
-        }
-        const buffer = Buffer.from(await res.arrayBuffer());
-        if (buffer.byteLength > FETCH_MAX_BYTES) {
-          throw new BadRequestException('Image too large to proxy');
-        }
         return { buffer, contentType };
       },
       STOCK_FETCH_TTL_MS

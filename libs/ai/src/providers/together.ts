@@ -2,7 +2,7 @@
  * Together AI / Fireworks — text→image for Generative Fill prompts.
  * Prefer Together; fall back to Fireworks when configured.
  */
-import { envToken, fetchImageAsDataUrl, type SyncImageResult } from './common';
+import { envToken, fetchImageAsDataUrl, readResponseBytes, type SyncImageResult } from './common';
 
 export function togetherKey(override?: string): string | undefined {
   return override || envToken('TOGETHER_API_KEY');
@@ -119,7 +119,7 @@ export async function fireworksTextToImage(options: {
 
   const ctype = res.headers.get('content-type') || '';
   if (ctype.startsWith('image/')) {
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = await readResponseBytes(res);
     const mime = ctype.split(';')[0];
     return { imageBase64: `data:${mime};base64,${buf.toString('base64')}`, provider: 'fireworks' };
   }

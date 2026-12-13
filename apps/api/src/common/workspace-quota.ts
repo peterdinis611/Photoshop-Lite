@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import { assetsRoot, projectsRoot } from './data-paths';
+import { assetsRoot, getDataRoot, projectsRoot } from './data-paths';
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name]?.trim();
@@ -15,8 +15,10 @@ export function workspaceQuotaLimits() {
   return {
     maxProjects: envInt('WORKSPACE_MAX_PROJECTS', 50),
     maxAssets: envInt('WORKSPACE_MAX_ASSETS', 100),
-    /** Total asset bytes on disk (default 200MB). */
+    /** Total asset bytes on disk per workspace (default 200MB). */
     maxBytes: envInt('WORKSPACE_MAX_BYTES', 200 * 1024 * 1024),
+    /** Global data-dir ceiling across all workspaces (default 5GB). */
+    maxGlobalBytes: envInt('DATA_MAX_BYTES', 5 * 1024 * 1024 * 1024),
   };
 }
 
@@ -27,7 +29,43 @@ function quotaExceeded(message: string): never {
   );
 }
 
+function dirSizeBytes(dir: string): number {
+  if (!fs.existsSync(dir)) return 0;
+  let total = 0;
+  const walk = (d: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const p = path.join(d, e.name);
+      try {
+        if (e.isDirectory()) walk(p);
+        else if (e.isFile()) total += fs.statSync(p).size;
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+  walk(dir);
+  return total;
+}
+
+/** Blocks writes when the whole DATA_DIR exceeds DATA_MAX_BYTES. */
+export function assertGlobalDiskQuota(incomingBytes = 0): void {
+  const { maxGlobalBytes } = workspaceQuotaLimits();
+  const used = dirSizeBytes(getDataRoot());
+  if (used + incomingBytes > maxGlobalBytes) {
+    quotaExceeded(
+      `Server storage limit reached (${Math.floor(maxGlobalBytes / (1024 * 1024))}MB)`
+    );
+  }
+}
+
 export function assertProjectQuota(): void {
+  assertGlobalDiskQuota(0);
   const { maxProjects } = workspaceQuotaLimits();
   const root = projectsRoot();
   if (!fs.existsSync(root)) return;
@@ -38,6 +76,7 @@ export function assertProjectQuota(): void {
 }
 
 export function assertAssetQuota(incomingBytes: number): void {
+  assertGlobalDiskQuota(incomingBytes);
   const { maxAssets, maxBytes } = workspaceQuotaLimits();
   const root = assetsRoot();
   const indexPath = path.join(root, 'index.json');

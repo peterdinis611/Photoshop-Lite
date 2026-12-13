@@ -1,5 +1,7 @@
 /** Hugging Face Inference helpers — sync fallback when Replicate is unavailable. */
 
+import { readResponseBytes } from './providers/common';
+
 const HF_CAPTION_MODEL = 'Salesforce/blip-image-captioning-base';
 const HF_UPSCALE_MODEL = 'caidas/swin2SR-classical-sr-x2-64';
 
@@ -70,7 +72,7 @@ export async function hfUpscale(imageBase64: string, token: string): Promise<str
     const data = (await res.json()) as { error?: string };
     throw new Error(data.error || 'Hugging Face upscale returned JSON error');
   }
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await readResponseBytes(res);
   const mime = ctype.startsWith('image/') ? ctype.split(';')[0] : 'image/png';
   return `data:${mime};base64,${buf.toString('base64')}`;
 }

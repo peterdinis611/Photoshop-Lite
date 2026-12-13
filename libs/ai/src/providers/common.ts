@@ -64,13 +64,52 @@ export function multipartBody(
   };
 }
 
+const PROVIDER_RESPONSE_MAX = 40 * 1024 * 1024;
+
+/** Cap in-memory reads of direct provider response bodies. */
+export async function readResponseBytes(
+  res: Response,
+  maxBytes = PROVIDER_RESPONSE_MAX
+): Promise<Buffer> {
+  const lenHeader = res.headers.get('content-length');
+  if (lenHeader) {
+    const declared = Number(lenHeader);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new Error('Provider response too large');
+    }
+  }
+  if (!res.body) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > maxBytes) throw new Error('Provider response too large');
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          /* ignore */
+        }
+        throw new Error('Provider response too large');
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+}
+
 export async function fetchImageAsDataUrl(url: string): Promise<string> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to download result (${res.status})`);
-  const ctype = res.headers.get('content-type') || 'image/png';
-  const buf = Buffer.from(await res.arrayBuffer());
-  const mime = ctype.startsWith('image/') ? ctype.split(';')[0] : 'image/png';
-  return bufferToDataUrl(buf, mime);
+  const { safeDownloadAiBytes } = await import('../safe-download');
+  const { buffer, contentType } = await safeDownloadAiBytes(url, 25 * 1024 * 1024);
+  const mime = contentType.startsWith('image/') ? contentType.split(';')[0] : 'image/png';
+  return bufferToDataUrl(buffer, mime);
 }
 
 export type SyncImageResult = { imageBase64: string; provider: string };

@@ -7,6 +7,7 @@ import {
   bufferToDataUrl,
   envToken,
   multipartBody,
+  readResponseBytes,
   sniffMime,
   type SyncImageResult,
 } from './common';
@@ -59,6 +60,6 @@ export async function photoroomRemoveBg(options: {
     throw new Error(data.error || 'PhotoRoom returned JSON without image');
   }
 
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await readResponseBytes(res);
   return { imageBase64: bufferToDataUrl(buf, 'image/png'), provider: 'photoroom' };
 }

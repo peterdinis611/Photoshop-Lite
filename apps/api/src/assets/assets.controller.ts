@@ -36,6 +36,7 @@ export class AssetsController {
     const { stream, mimeType } = this.assets.getFile(id);
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     return stream;
   }

@@ -38,32 +38,47 @@ describe('StockService', () => {
     expect(() => service.assertAllowedImageUrl('not-a-url')).toThrow(BadRequestException);
   });
 
+  function mockFetchBody(bytes: Uint8Array, contentType: string, status = 200) {
+    let read = false;
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get: (k: string) =>
+          k.toLowerCase() === 'content-type'
+            ? contentType
+            : k.toLowerCase() === 'content-length'
+              ? String(bytes.byteLength)
+              : null,
+      },
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (read) return { done: true, value: undefined };
+            read = true;
+            return { done: false, value: bytes };
+          },
+          cancel: async () => undefined,
+        }),
+      },
+      arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    };
+  }
+
   it('fetchImageBinary returns buffer + content type', async () => {
-    const bytes = Buffer.from([137, 80, 78, 71]);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: { get: () => 'image/png' },
-        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      })
-    );
+    const bytes = new Uint8Array([137, 80, 78, 71]);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockFetchBody(bytes, 'image/png')));
 
     const result = await service.fetchImageBinary('https://cdn.polyhaven.com/thumb.png');
     expect(result.contentType).toBe('image/png');
-    expect(result.buffer.equals(bytes)).toBe(true);
+    expect(Buffer.from(result.buffer).equals(Buffer.from(bytes))).toBe(true);
   });
 
   it('fetchImage wraps binary as data URL', async () => {
-    const bytes = Buffer.from('svg-bytes');
+    const bytes = new Uint8Array(Buffer.from('svg-bytes'));
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: { get: () => 'image/svg+xml' },
-        arrayBuffer: async () =>
-          bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-      })
+      vi.fn().mockResolvedValue(mockFetchBody(bytes, 'image/svg+xml'))
     );
 
     const result = await service.fetchImage('https://api.dicebear.com/9.x/shapes/svg?seed=x');
@@ -75,11 +90,7 @@ describe('StockService', () => {
   it('rejects upstream non-image content', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: { get: () => 'text/html' },
-        arrayBuffer: async () => new ArrayBuffer(8),
-      })
+      vi.fn().mockResolvedValue(mockFetchBody(new Uint8Array(8), 'text/html'))
     );
 
     await expect(
@@ -88,9 +99,21 @@ describe('StockService', () => {
   });
 
   it('rejects upstream HTTP errors', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(mockFetchBody(new Uint8Array(), 'image/png', 404))
+    );
     await expect(
       service.fetchImageBinary('https://cdn.polyhaven.com/missing.png')
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects http:// and private hosts', () => {
+    expect(() => service.assertAllowedImageUrl('http://cdn.polyhaven.com/x.png')).toThrow(
+      BadRequestException
+    );
+    expect(() => service.assertAllowedImageUrl('https://127.0.0.1/x.png')).toThrow(
+      BadRequestException
+    );
   });
 });

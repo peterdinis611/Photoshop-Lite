@@ -13,6 +13,7 @@ import { assertSafeId, resolveUnderRoot } from '../common/safe-id';
 import { requireWorkspaceId } from '../common/workspace';
 import { assertAssetQuota } from '../common/workspace-quota';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import { ALLOWED_UPLOAD_MIMES, normalizeUploadMime, sniffImageMime } from '../common/image-sniff';
 
 interface AssetIndexEntry {
   id: string;
@@ -53,14 +54,7 @@ export class AssetsService {
     if (m.includes('webp')) return 'webp';
     if (m.includes('gif')) return 'gif';
     if (m.includes('avif')) return 'avif';
-    if (m.includes('svg')) return 'svg';
     if (m.includes('bmp')) return 'bmp';
-    if (m.includes('tiff') || m.includes('tif')) return 'tiff';
-    if (m.includes('heic')) return 'heic';
-    if (m.includes('heif')) return 'heif';
-    if (m.includes('jxl')) return 'jxl';
-    if (m.includes('icon') || m.includes('x-icon')) return 'ico';
-    if (m.includes('apng')) return 'apng';
     return 'png';
   }
 
@@ -81,9 +75,12 @@ export class AssetsService {
     }
 
     const workspaceId = requireWorkspaceId();
-    const match = dto.dataBase64.match(/^data:([^;]+);base64,(.+)$/);
-    const mimeType = dto.mimeType || match?.[1] || 'image/png';
-    const b64 = match?.[2] || dto.dataBase64.replace(/^data:image\/\w+;base64,/, '');
+    const match = dto.dataBase64.match(/^data:([a-zA-Z0-9.+\-/]+);base64,([A-Za-z0-9+/=\s]+)$/);
+    const declaredMime = (dto.mimeType || match?.[1] || '').toLowerCase().split(';')[0].trim();
+    const b64 = (match?.[2] || dto.dataBase64.replace(/^data:[^;]+;base64,/, '')).replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64) || b64.length < 8) {
+      throw new BadRequestException({ error: 'Invalid base64 asset payload', code: 'VALIDATION' });
+    }
     const buffer = Buffer.from(b64, 'base64');
     if (buffer.length === 0) {
       throw new BadRequestException({ error: 'Empty asset payload', code: 'VALIDATION' });
@@ -91,17 +88,26 @@ export class AssetsService {
     if (buffer.length > 40 * 1024 * 1024) {
       throw new BadRequestException({ error: 'Asset exceeds 40MB limit', code: 'VALIDATION' });
     }
-    if (mimeType.toLowerCase().includes('svg')) {
+
+    const sniffed = sniffImageMime(buffer);
+    if (!sniffed) {
       throw new BadRequestException({
-        error: 'SVG uploads are not allowed on the API origin',
+        error: 'Unrecognized image bytes (allowed: png, jpeg, webp, gif, avif, bmp)',
+        code: 'VALIDATION',
+      });
+    }
+    if (declaredMime && !ALLOWED_UPLOAD_MIMES.has(declaredMime) && declaredMime !== 'image/jpg') {
+      throw new BadRequestException({
+        error: `MIME not allowed: ${declaredMime}`,
         code: 'VALIDATION',
       });
     }
 
+    const mimeType = normalizeUploadMime(declaredMime, sniffed);
     assertAssetQuota(buffer.length);
 
     const id = newId('asset');
-    const ext = this.extFromMime(mimeType);
+    const ext = sniffed.ext || this.extFromMime(mimeType);
     const rawName = (dto.fileName?.trim() || `upload.${ext}`).replace(/[\r\n"]/g, '');
     const fileName = rawName.slice(0, 180) || `upload.${ext}`;
     const storedName = `${id}.${ext}`;

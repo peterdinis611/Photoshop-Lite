@@ -691,55 +691,17 @@ export class AiEngineService {
     throw new Error('Missing predictionId or statusUrl');
   }
 
-  private assertAllowedDownloadUrl(outputUrl: string): void {
-    let parsed: URL;
-    try {
-      parsed = new URL(outputUrl);
-    } catch {
-      throw new Error('Invalid output URL');
-    }
-    if (parsed.protocol !== 'https:') {
-      throw new Error('Only https result downloads are allowed');
-    }
-    const host = parsed.hostname.toLowerCase();
-    const allowed =
-      host === 'api.replicate.com' ||
-      host === 'replicate.delivery' ||
-      host.endsWith('.replicate.delivery') ||
-      host === 'replicate.com' ||
-      host.endsWith('.replicate.com') ||
-      host.endsWith('.hf.co') ||
-      host.endsWith('.huggingface.co') ||
-      host.endsWith('.fal.media') ||
-      host.endsWith('.fal.ai') ||
-      host === 'fal.media' ||
-      host.endsWith('.together.ai') ||
-      host.endsWith('.fireworks.ai') ||
-      host.endsWith('.deepai.org') ||
-      host === 'api.deepai.org' ||
-      host.endsWith('.clipdrop.co') ||
-      host.endsWith('.photoroom.com');
-    if (!allowed) {
-      throw new Error(`Refusing to download from host: ${host}`);
-    }
-  }
-
   private async downloadAsBase64(outputUrl: string): Promise<PredictionPollResponseDto> {
-    this.assertAllowedDownloadUrl(outputUrl);
-    const imageRes = await fetch(outputUrl);
-    if (!imageRes.ok) {
-      throw new Error('Failed to download result from Replicate');
-    }
-
-    const buffer = Buffer.from(await imageRes.arrayBuffer());
-    const contentType = imageRes.headers.get('content-type') || 'image/png';
+    const { safeDownloadAiBytes } = await import('./safe-download');
+    const { buffer, contentType } = await safeDownloadAiBytes(outputUrl);
 
     // BLIP sometimes returns JSON/text
     if (contentType.includes('text') || contentType.includes('json')) {
       return { status: 'succeeded', text: buffer.toString('utf8'), outputUrl };
     }
 
-    const imageBase64 = `data:${contentType};base64,${buffer.toString('base64')}`;
+    const mime = contentType.startsWith('image/') ? contentType : 'image/png';
+    const imageBase64 = `data:${mime};base64,${buffer.toString('base64')}`;
     return { status: 'succeeded', imageBase64, outputUrl };
   }
 }

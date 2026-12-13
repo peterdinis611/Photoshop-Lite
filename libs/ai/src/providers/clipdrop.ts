@@ -7,6 +7,7 @@ import {
   bufferToDataUrl,
   envToken,
   multipartBody,
+  readResponseBytes,
   sniffMime,
   type SyncImageResult,
 } from './common';
@@ -34,7 +35,7 @@ async function clipdropBinary(
     throw new Error(`Clipdrop ${path} failed (${res.status}): ${err.slice(0, 200)}`);
   }
   const ctype = res.headers.get('content-type') || 'image/png';
-  const buf = Buffer.from(await res.arrayBuffer());
+  const buf = await readResponseBytes(res);
   const mime = ctype.startsWith('image/') ? ctype.split(';')[0] : 'image/png';
   return { imageBase64: bufferToDataUrl(buf, mime), provider: 'clipdrop' };
 }

@@ -15,12 +15,14 @@ import type {
   AiJobResponseDto,
 } from '@photoshop-lite/shared-types';
 import { getAiConcurrencyGate } from '../common/concurrency';
+import { assertGlobalAiQuota } from '../common/global-ai-quota';
 
 @Injectable()
 export class AiService {
   private readonly aiEngine = new AiEngineService();
 
   private wrapUpstream<T>(fn: () => Promise<T>, opts?: { gated?: boolean }): Promise<T> {
+    assertGlobalAiQuota();
     const run = () =>
       fn().catch((err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
