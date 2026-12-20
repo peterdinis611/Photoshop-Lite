@@ -85,6 +85,12 @@ export {
   applyUnsharpMaskImageData,
   applyNoiseImageData,
   applySharpenImageData,
+  applyMosaicImageData,
+  applyTwirlImageData,
+  applyWaveImageData,
+  applyPinchImageData,
+  applyOilPaintImageData,
+  applyFindEdgesImageData,
   bakeClassicFilter,
 } from './classicFilters';
 export type { ClassicFilterKind } from './classicFilters';

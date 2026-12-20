@@ -66,6 +66,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     selectedLayerId,
     selectedLayerIds,
     softProof,
+    channelView,
     setZoom,
     setPan,
     selectLayer,
@@ -94,6 +95,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       selectedLayerId: s.selectedLayerId,
       selectedLayerIds: s.selectedLayerIds,
       softProof: s.softProof,
+      channelView: s.channelView,
       setZoom: s.setZoom,
       setPan: s.setPan,
       selectLayer: s.selectLayer,
@@ -416,6 +418,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       : softProof === 'display-p3'
         ? 'saturate(1.12) contrast(1.02) brightness(1.01)'
         : undefined;
+  const channelFilter =
+    channelView === 'red' || channelView === 'green' || channelView === 'blue'
+      ? `url(#px-ch-${channelView})`
+      : undefined;
+  const stageFilter = [softProofFilter, channelFilter].filter(Boolean).join(' ') || undefined;
 
   const pointerPolicy = listeningPolicy(activeTool);
 
@@ -451,11 +458,24 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
         />
       )}
 
+      <svg aria-hidden width="0" height="0" className="absolute">
+        <filter id="px-ch-red" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="matrix" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 1 0" />
+        </filter>
+        <filter id="px-ch-green" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="matrix" values="0 1 0 0 0  0 1 0 0 0  0 1 0 0 0  0 0 0 1 0" />
+        </filter>
+        <filter id="px-ch-blue" colorInterpolationFilters="sRGB">
+          <feColorMatrix type="matrix" values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0" />
+        </filter>
+      </svg>
+
       {/* Main Konva Stage — content vs UI split so export matches preview */}
       <div
         className="soft-proof-layer"
         data-soft-proof={softProof}
-        style={softProofFilter ? { filter: softProofFilter } : undefined}
+        data-channel-view={channelView}
+        style={stageFilter ? { filter: stageFilter } : undefined}
       >
       <Stage
         ref={setStageRef}
@@ -761,8 +781,17 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       </Stage>
       </div>
 
-      {softProof !== 'none' && (
+      {channelView !== 'rgb' && (
         <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 font-mono-ui text-[10px] uppercase tracking-[0.18em] px-2 py-0.5 border border-[var(--accent)]/50 bg-[var(--bg-app)]/85 text-[var(--accent-hot)]">
+          Channel · {channelView}
+        </div>
+      )}
+      {softProof !== 'none' && (
+        <div
+          className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 font-mono-ui text-[10px] uppercase tracking-[0.18em] px-2 py-0.5 border border-[var(--accent)]/50 bg-[var(--bg-app)]/85 text-[var(--accent-hot)] ${
+            channelView !== 'rgb' ? 'bottom-8' : 'bottom-2'
+          }`}
+        >
           Soft proof · {softProof === 'srgb' ? 'sRGB' : 'Display P3'}
         </div>
       )}

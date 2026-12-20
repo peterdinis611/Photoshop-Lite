@@ -13,6 +13,7 @@ const TOOL_HINT: Record<string, string> = {
   spotHealing: 'Click/drag blemishes to heal',
   clone: 'Alt-click source · drag to clone',
   eyedropper: 'Sample color into brush',
+  measure: 'Drag to measure distance and angle · Shift snaps 45°',
   fill: 'Click to flood-fill',
   blur: 'Paint soft blur',
   text: 'Click canvas to place type',

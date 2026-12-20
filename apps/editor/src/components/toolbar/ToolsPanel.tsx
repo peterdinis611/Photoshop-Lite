@@ -43,6 +43,7 @@ import {
   Brush,
   Layers,
   ScanSearch,
+  Ruler,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { ToolType, ShapeType } from '../../types/editor';
@@ -307,6 +308,12 @@ export const ToolsPanel: React.FC = () => {
             label: 'Eyedropper',
             shortcut: 'I',
             icon: <Pipette size={17} />,
+          },
+          {
+            id: 'measure',
+            label: 'Measure',
+            shortcut: 'Shift+I',
+            icon: <Ruler size={17} />,
           },
           {
             id: 'text',

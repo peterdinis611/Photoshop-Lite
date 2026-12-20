@@ -85,6 +85,26 @@ export const FilterMenu: React.FC<FilterMenuProps> = ({ onClose }) => {
         Emboss…
       </Item>
       <Sep />
+      <Label>Distort / Stylize</Label>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('mosaic')}>
+        Mosaic…
+      </Item>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('twirl')}>
+        Twirl…
+      </Item>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('wave')}>
+        Wave…
+      </Item>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('pinch')}>
+        Pinch / Spherize…
+      </Item>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('oilPaint')}>
+        Oil Paint…
+      </Item>
+      <Item disabled={busyOrNotImage} onClick={() => openFilter('findEdges')}>
+        Find Edges…
+      </Item>
+      <Sep />
       <Label>Cleanup</Label>
       <Item disabled={busyOrNoImage} onClick={() => runCleanup('standard')}>
         <Eraser size={13} /> Photo Cleanup…

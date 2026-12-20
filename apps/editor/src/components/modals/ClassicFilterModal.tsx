@@ -73,6 +73,46 @@ const FILTER_META: Record<
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, default: 135 },
     ],
   },
+  mosaic: {
+    title: 'Mosaic',
+    hint: 'Pixelate into average-color cells.',
+    params: [{ key: 'size', label: 'Cell', min: 2, max: 64, step: 1, default: 8 }],
+  },
+  twirl: {
+    title: 'Twirl',
+    hint: 'Rotate pixels around the center.',
+    params: [
+      { key: 'amount', label: 'Angle', min: -360, max: 360, step: 1, default: 90 },
+      { key: 'radius', label: 'Radius', min: 10, max: 100, step: 1, default: 80 },
+    ],
+  },
+  wave: {
+    title: 'Wave',
+    hint: 'Sine displacement.',
+    params: [
+      { key: 'amplitude', label: 'Amplitude', min: 1, max: 40, step: 0.5, default: 8 },
+      { key: 'wavelength', label: 'Wavelength', min: 4, max: 80, step: 1, default: 24 },
+      { key: 'angle', label: 'Angle', min: 0, max: 180, step: 1, default: 0 },
+    ],
+  },
+  pinch: {
+    title: 'Pinch / Spherize',
+    hint: 'Positive pinches toward center; negative bulges.',
+    params: [{ key: 'amount', label: 'Amount', min: -100, max: 100, step: 1, default: 40 }],
+  },
+  oilPaint: {
+    title: 'Oil Paint',
+    hint: 'Neighborhood mode — painterly flats.',
+    params: [
+      { key: 'radius', label: 'Radius', min: 1, max: 6, step: 1, default: 3 },
+      { key: 'levels', label: 'Levels', min: 4, max: 32, step: 1, default: 16 },
+    ],
+  },
+  findEdges: {
+    title: 'Find Edges',
+    hint: 'Sobel magnitude, inverted so edges read as ink.',
+    params: [{ key: 'amount', label: 'Amount', min: 10, max: 100, step: 1, default: 100 }],
+  },
 };
 
 function defaultsFor(kind: ClassicFilterKind): Record<string, number> {

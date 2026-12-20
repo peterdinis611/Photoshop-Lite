@@ -27,6 +27,7 @@ import { toneBrushTool } from './toneBrushTool';
 import { transformTool } from './transformTool';
 import { smudgeTool } from './smudgeTool';
 import { subjectSelectTool } from './subjectSelectTool';
+import { measureTool } from './measureTool';
 
 const TOOLS = [
   selectTool,
@@ -55,6 +56,7 @@ const TOOLS = [
   penTool,
   cropTool,
   transformTool,
+  measureTool,
 ];
 
 for (const tool of TOOLS) registerTool(tool);

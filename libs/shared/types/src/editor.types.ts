@@ -32,7 +32,8 @@ export type ToolType =
   | 'smudge'
   | 'mixer'
   | 'subjectSelect'
-  | 'objectSelect';
+  | 'objectSelect'
+  | 'measure';
 
 export type ShapeType =
   | 'rectangle'
@@ -73,7 +74,12 @@ export type BlendMode =
   | 'hard-light'
   | 'soft-light'
   | 'difference'
-  | 'exclusion';
+  | 'exclusion'
+  | 'lighter' // Linear Dodge / Add
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
 
 export interface CurvePoint {
   x: number; // 0 to 255
@@ -153,7 +159,13 @@ export interface SmartFilter {
     | 'motionBlur'
     | 'radialBlur'
     | 'median'
-    | 'emboss';
+    | 'emboss'
+    | 'mosaic'
+    | 'twirl'
+    | 'wave'
+    | 'pinch'
+    | 'oilPaint'
+    | 'findEdges';
   enabled: boolean;
   params?: Record<string, number>;
   /** Blend strength of this filter over the previous stack result (0–1). Default 1. */

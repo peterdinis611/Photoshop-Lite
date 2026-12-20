@@ -11,6 +11,9 @@ export interface DocumentSlice {
   pan: { x: number; y: number };
   showGrid: boolean;
   showRulers: boolean;
+  /** Preview isolation of R/G/B (Photoshop Channels click). */
+  channelView: 'rgb' | 'red' | 'green' | 'blue';
+  setChannelView: (ch: DocumentSlice['channelView']) => void;
   artboards: Artboard[];
   activeArtboardId: string | null;
   addArtboard: (artboard?: Partial<Omit<Artboard, 'id'>>) => string;
@@ -44,6 +47,10 @@ export const createDocumentSlice: StateCreator<EditorStore, [], [], DocumentSlic
   showGrid: false,
 
   showRulers: true,
+
+  channelView: 'rgb',
+
+  setChannelView: (ch) => set({ channelView: ch }),
 
   artboards: [],
 

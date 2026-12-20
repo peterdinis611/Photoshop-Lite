@@ -13,7 +13,13 @@ export type ClassicFilterKind =
   | 'motionBlur'
   | 'radialBlur'
   | 'median'
-  | 'emboss';
+  | 'emboss'
+  | 'mosaic'
+  | 'twirl'
+  | 'wave'
+  | 'pinch'
+  | 'oilPaint'
+  | 'findEdges';
 
 /** Gaussian blur; `radius` is the standard deviation in pixels. */
 export function applyGaussianBlurImageData(data: ImageData, radius: number): void {
@@ -274,6 +280,260 @@ export function applyEmbossImageData(
   }
 }
 
+function sampleBilinear(
+  src: Uint8ClampedArray,
+  w: number,
+  h: number,
+  x: number,
+  y: number
+): [number, number, number, number] {
+  const x0 = Math.max(0, Math.min(w - 1, Math.floor(x)));
+  const y0 = Math.max(0, Math.min(h - 1, Math.floor(y)));
+  const x1 = Math.min(w - 1, x0 + 1);
+  const y1 = Math.min(h - 1, y0 + 1);
+  const fx = x - x0;
+  const fy = y - y0;
+  const i00 = (y0 * w + x0) * 4;
+  const i10 = (y0 * w + x1) * 4;
+  const i01 = (y1 * w + x0) * 4;
+  const i11 = (y1 * w + x1) * 4;
+  const out: [number, number, number, number] = [0, 0, 0, 0];
+  for (let c = 0; c < 4; c++) {
+    const top = src[i00 + c] * (1 - fx) + src[i10 + c] * fx;
+    const bot = src[i01 + c] * (1 - fx) + src[i11 + c] * fx;
+    out[c] = top * (1 - fy) + bot * fy;
+  }
+  return out;
+}
+
+/** Pixelate / mosaic. `size` is the cell edge in pixels. */
+export function applyMosaicImageData(data: ImageData, size: number): void {
+  const cell = Math.max(2, Math.round(size || 8));
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+
+  for (let by = 0; by < h; by += cell) {
+    for (let bx = 0; bx < w; bx += cell) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      let n = 0;
+      const x1 = Math.min(w, bx + cell);
+      const y1 = Math.min(h, by + cell);
+      for (let y = by; y < y1; y++) {
+        for (let x = bx; x < x1; x++) {
+          const i = (y * w + x) * 4;
+          r += src[i];
+          g += src[i + 1];
+          b += src[i + 2];
+          a += src[i + 3];
+          n += 1;
+        }
+      }
+      if (!n) continue;
+      r = Math.round(r / n);
+      g = Math.round(g / n);
+      b = Math.round(b / n);
+      a = Math.round(a / n);
+      for (let y = by; y < y1; y++) {
+        for (let x = bx; x < x1; x++) {
+          const i = (y * w + x) * 4;
+          px[i] = r;
+          px[i + 1] = g;
+          px[i + 2] = b;
+          px[i + 3] = a;
+        }
+      }
+    }
+  }
+}
+
+/** Twirl around the image center. `amount` degrees (typically -360..360), `radius` 0-100. */
+export function applyTwirlImageData(data: ImageData, amount: number, radius: number): void {
+  const ang = ((amount || 0) * Math.PI) / 180;
+  if (Math.abs(ang) < 1e-4) return;
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const maxR = Math.min(w, h) * 0.5 * Math.max(0.05, Math.min(1, (radius || 80) / 100));
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const dist = Math.hypot(dx, dy);
+      const t = dist < maxR ? 1 - dist / maxR : 0;
+      const theta = ang * t * t;
+      const cos = Math.cos(theta);
+      const sin = Math.sin(theta);
+      const sx = cx + dx * cos - dy * sin;
+      const sy = cy + dx * sin + dy * cos;
+      const s = sampleBilinear(src, w, h, sx, sy);
+      const o = (y * w + x) * 4;
+      px[o] = s[0];
+      px[o + 1] = s[1];
+      px[o + 2] = s[2];
+      px[o + 3] = s[3];
+    }
+  }
+}
+
+/** Sine displacement. `amplitude` px, `wavelength` px, `angle` degrees. */
+export function applyWaveImageData(
+  data: ImageData,
+  amplitude: number,
+  wavelength: number,
+  angleDeg: number
+): void {
+  const amp = Math.max(0, amplitude || 0);
+  const wave = Math.max(2, wavelength || 24);
+  if (amp < 0.2) return;
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+  const rad = ((angleDeg || 0) * Math.PI) / 180;
+  const nx = Math.cos(rad);
+  const ny = Math.sin(rad);
+  const pxn = -ny;
+  const pyn = nx;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const along = x * nx + y * ny;
+      const disp = Math.sin((along / wave) * Math.PI * 2) * amp;
+      const s = sampleBilinear(src, w, h, x + pxn * disp, y + pyn * disp);
+      const o = (y * w + x) * 4;
+      px[o] = s[0];
+      px[o + 1] = s[1];
+      px[o + 2] = s[2];
+      px[o + 3] = s[3];
+    }
+  }
+}
+
+/** Pinch / spherize. `amount` -100..100 (positive pinch, negative bulge). */
+export function applyPinchImageData(data: ImageData, amount: number): void {
+  const k = Math.max(-1, Math.min(1, (amount || 0) / 100));
+  if (Math.abs(k) < 0.01) return;
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+  const cx = (w - 1) / 2;
+  const cy = (h - 1) / 2;
+  const maxR = Math.hypot(cx, cy);
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const r = Math.hypot(dx, dy) / maxR;
+      const scale = 1 + k * (1 - r) * (1 - r);
+      const s = sampleBilinear(src, w, h, cx + dx * scale, cy + dy * scale);
+      const o = (y * w + x) * 4;
+      px[o] = s[0];
+      px[o + 1] = s[1];
+      px[o + 2] = s[2];
+      px[o + 3] = s[3];
+    }
+  }
+}
+
+/**
+ * Painterly mode filter. `radius` 1-6, `levels` 4-32 posterize bins.
+ * Picks the most frequent quantized color in the neighborhood.
+ */
+export function applyOilPaintImageData(data: ImageData, radius: number, levels: number): void {
+  const rad = Math.max(1, Math.min(6, Math.round(radius || 3)));
+  const bins = Math.max(4, Math.min(32, Math.round(levels || 16)));
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+  const q = (v: number) => Math.round((v / 255) * (bins - 1));
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const counts = new Map<number, { n: number; r: number; g: number; b: number; a: number }>();
+      for (let dy = -rad; dy <= rad; dy++) {
+        const yy = Math.max(0, Math.min(h - 1, y + dy));
+        for (let dx = -rad; dx <= rad; dx++) {
+          const xx = Math.max(0, Math.min(w - 1, x + dx));
+          const i = (yy * w + xx) * 4;
+          const key = (q(src[i]) << 10) | (q(src[i + 1]) << 5) | q(src[i + 2]);
+          const slot = counts.get(key);
+          if (slot) {
+            slot.n += 1;
+            slot.r += src[i];
+            slot.g += src[i + 1];
+            slot.b += src[i + 2];
+            slot.a += src[i + 3];
+          } else {
+            counts.set(key, {
+              n: 1,
+              r: src[i],
+              g: src[i + 1],
+              b: src[i + 2],
+              a: src[i + 3],
+            });
+          }
+        }
+      }
+      let best = { n: 0, r: 0, g: 0, b: 0, a: 0 };
+      for (const slot of counts.values()) {
+        if (slot.n > best.n) best = slot;
+      }
+      const o = (y * w + x) * 4;
+      const n = Math.max(1, best.n);
+      px[o] = Math.round(best.r / n);
+      px[o + 1] = Math.round(best.g / n);
+      px[o + 2] = Math.round(best.b / n);
+      px[o + 3] = Math.round(best.a / n);
+    }
+  }
+}
+
+/** Sobel edge magnitude, mixed by `amount` 0-100. Result is inverted so edges read dark. */
+export function applyFindEdgesImageData(data: ImageData, amount: number): void {
+  const mix = Math.min(100, Math.max(0, amount || 0)) / 100;
+  if (mix === 0) return;
+  const { width: w, height: h } = data;
+  const px = data.data;
+  const src = new Uint8ClampedArray(px);
+  const luma = (i: number) => 0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2];
+
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - 1);
+    const y1 = Math.min(h - 1, y + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - 1);
+      const x1 = Math.min(w - 1, x + 1);
+      const gx =
+        -luma((y0 * w + x0) * 4) +
+        luma((y0 * w + x1) * 4) +
+        -2 * luma((y * w + x0) * 4) +
+        2 * luma((y * w + x1) * 4) +
+        -luma((y1 * w + x0) * 4) +
+        luma((y1 * w + x1) * 4);
+      const gy =
+        -luma((y0 * w + x0) * 4) +
+        -2 * luma((y0 * w + x) * 4) +
+        -luma((y0 * w + x1) * 4) +
+        luma((y1 * w + x0) * 4) +
+        2 * luma((y1 * w + x) * 4) +
+        luma((y1 * w + x1) * 4);
+      const mag = Math.min(255, Math.hypot(gx, gy));
+      const edge = 255 - mag;
+      const o = (y * w + x) * 4;
+      px[o] = clampByte(src[o] * (1 - mix) + edge * mix);
+      px[o + 1] = clampByte(src[o + 1] * (1 - mix) + edge * mix);
+      px[o + 2] = clampByte(src[o + 2] * (1 - mix) + edge * mix);
+    }
+  }
+}
+
 /** Bakes a classic filter into the image and returns a PNG data URL. */
 export async function bakeClassicFilter(
   src: string,
@@ -318,6 +578,29 @@ export async function bakeClassicFilter(
         break;
       case 'emboss':
         applyEmbossImageData(imageData, params.amount ?? 80, params.angle ?? 135);
+        break;
+      case 'mosaic':
+        applyMosaicImageData(imageData, params.size ?? 8);
+        break;
+      case 'twirl':
+        applyTwirlImageData(imageData, params.amount ?? 90, params.radius ?? 80);
+        break;
+      case 'wave':
+        applyWaveImageData(
+          imageData,
+          params.amplitude ?? 8,
+          params.wavelength ?? 24,
+          params.angle ?? 0
+        );
+        break;
+      case 'pinch':
+        applyPinchImageData(imageData, params.amount ?? 40);
+        break;
+      case 'oilPaint':
+        applyOilPaintImageData(imageData, params.radius ?? 3, params.levels ?? 16);
+        break;
+      case 'findEdges':
+        applyFindEdgesImageData(imageData, params.amount ?? 100);
         break;
       default:
         return src;

@@ -9,6 +9,11 @@ import { clearImageSelection } from '../utils/maskHelpers';
 import { markOnboardingComplete } from '../components/onboarding/onboardingSteps';
 import type { ToolType } from '../types/editor';
 import { notify } from '../utils/notify';
+import {
+  copySelectedLayerImage,
+  cutSelectedLayer,
+  pasteImageFromClipboard,
+} from '../utils/layerClipboard';
 
 type FitFn = () => void;
 
@@ -703,6 +708,7 @@ export function useEditorHotkeys(options: {
       tool('J', 'spotHealing', 'Spot Healing'),
       tool('S', 'clone', 'Clone Stamp'),
       tool('I', 'eyedropper', 'Eyedropper'),
+      tool('Shift+I', 'measure', 'Measure / Ruler'),
       tool('T', 'text', 'Type'),
       tool('P', 'pen', 'Pen'),
       tool('U', 'shape', 'Shape'),
@@ -852,58 +858,6 @@ async function fillWithColor(which: 'foreground' | 'background') {
     s.updateLayer(layer.id, { src: next });
   } catch (err) {
     notify.error('Fill failed', err instanceof Error ? err.message : undefined);
-  }
-}
-
-async function copySelectedLayerImage() {
-  const s = useEditorStore.getState();
-  const layer = s.layers.find((l) => l.id === s.selectedLayerId);
-  if (!layer || layer.type !== 'image') {
-    notify.error('Select an image layer to copy');
-    return;
-  }
-  try {
-    const res = await fetch(layer.src);
-    const blob = await res.blob();
-    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
-    notify.success('Layer copied');
-  } catch {
-    notify.error('Copy failed — clipboard permission needed');
-  }
-}
-
-async function cutSelectedLayer() {
-  const s = useEditorStore.getState();
-  const layer = s.layers.find((l) => l.id === s.selectedLayerId);
-  if (!layer) return;
-  if (layer.type === 'image') {
-    await copySelectedLayerImage();
-  }
-  useEditorStore.getState().removeLayer(layer.id);
-}
-
-async function pasteImageFromClipboard() {
-  try {
-    const items = await navigator.clipboard.read();
-    for (const item of items) {
-      const type = item.types.find((t) => t.startsWith('image/'));
-      if (!type) continue;
-      const blob = await item.getType(type);
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('decode failed'));
-        img.src = url;
-      });
-      useEditorStore
-        .getState()
-        .addImageLayer(url, 'Pasted image', img.naturalWidth, img.naturalHeight);
-      return;
-    }
-    notify.error('Clipboard has no image');
-  } catch {
-    notify.error('Clipboard paste needs permission — use File → Paste');
   }
 }
 

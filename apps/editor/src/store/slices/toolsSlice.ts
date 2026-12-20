@@ -100,6 +100,20 @@ export interface ToolsSlice {
   /** History snapshot id used as History Brush source (null = latest past). */
   historyBrushSourceId: string | null;
   setHistoryBrushSourceId: (id: string | null) => void;
+  /** Last ruler measurement (document pixels). */
+  measureReading: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    distance: number;
+    angle: number;
+    width: number;
+    height: number;
+  } | null;
+  setMeasureReading: (
+    reading: ToolsSlice['measureReading']
+  ) => void;
   setActiveTool: (tool: ToolType) => void;
   setActiveShapeType: (shape: ShapeType) => void;
   setMarqueeMode: (mode: MarqueeMode) => void;
@@ -124,6 +138,10 @@ export const createToolsSlice: StateCreator<EditorStore, [], [], ToolsSlice> = (
   marqueeMode: 'rect',
 
   wandTolerance: 36,
+
+  measureReading: null,
+
+  setMeasureReading: (reading) => set({ measureReading: reading }),
 
   brushSettings: {
     size: 24,

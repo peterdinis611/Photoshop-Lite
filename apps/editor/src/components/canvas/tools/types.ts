@@ -140,6 +140,10 @@ export interface ToolSession {
   // Eyedropper
   eyedropperPreview: string | null;
 
+  // Measure / ruler
+  measureStart: Point | null;
+  measureEnd: Point | null;
+
   /** Lazily created async throttlers, keyed by tool. */
   throttlers: Map<string, AsyncThrottler<any>>;
 }

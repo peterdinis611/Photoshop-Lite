@@ -14,6 +14,8 @@ export const ChannelsPanel: React.FC = () => {
   const deleteSavedSelection = useEditorStore((s) => s.deleteSavedSelection);
   const applySelectionToLayerMask = useEditorStore((s) => s.applySelectionToLayerMask);
   const updateLayer = useEditorStore((s) => s.updateLayer);
+  const channelView = useEditorStore((s) => s.channelView);
+  const setChannelView = useEditorStore((s) => s.setChannelView);
 
   const [visible, setVisible] = useState<Record<ChannelId, boolean>>({
     rgb: true,
@@ -22,7 +24,6 @@ export const ChannelsPanel: React.FC = () => {
     blue: true,
     alpha: true,
   });
-  const [active, setActive] = useState<ChannelId>('rgb');
 
   const layer = layers.find((l) => l.id === selectedLayerId);
   const hasAlpha = layer?.type === 'image' && Boolean(layer.hasLayerMask && layer.layerMaskSrc);
@@ -55,7 +56,7 @@ export const ChannelsPanel: React.FC = () => {
       <div className="p-3 border-b border-[var(--border-subtle)] bg-[var(--bg-toolbar)]">
         <div className="font-display font-bold text-[var(--text-primary)] text-[12px]">Channels</div>
         <p className="text-[10px] text-[var(--text-faint)] mt-0.5">
-          RGB visibility + Save / Load Selection as alpha.
+          Click R / G / B to isolate a channel on the canvas. Save selections as alpha.
         </p>
       </div>
 
@@ -64,9 +65,12 @@ export const ChannelsPanel: React.FC = () => {
           <button
             key={row.id}
             type="button"
-            onClick={() => setActive(row.id)}
+            onClick={() => {
+              if (row.id === 'alpha') return;
+              setChannelView(row.id);
+            }}
             className={`flex items-center gap-2 w-full rounded-[var(--radius-md)] border px-2 py-1.5 text-left cursor-pointer ${
-              active === row.id
+              row.id !== 'alpha' && channelView === row.id
                 ? 'bg-[var(--accent-dim)] border-[var(--accent)]/50 text-[var(--text-primary)]'
                 : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
             }`}

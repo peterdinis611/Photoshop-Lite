@@ -10,3 +10,4 @@ export { CropOptions } from './CropOptions';
 export { HealingOptions } from './HealingOptions';
 export { LiquifyOptions } from './LiquifyOptions';
 export { DefaultOptions } from './DefaultOptions';
+export { MeasureOptions } from './MeasureOptions';

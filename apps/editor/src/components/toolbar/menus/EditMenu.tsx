@@ -13,11 +13,18 @@ import {
   Keyboard,
   Compass,
   PaintBucket,
+  Scissors,
+  ClipboardPaste,
 } from 'pulsoicon-react';
 import { useEditorStore } from '../../../store/editorStore';
 import { MenuItem as Item, MenuLabel as Label, MenuSep as Sep } from '../../ui/AnimatedMenu';
 import { MenuPanel } from './MenuPanel';
 import { useMenuActions } from './useMenuActions';
+import {
+  copySelectedLayerImage,
+  cutSelectedLayer,
+  pasteImageFromClipboard,
+} from '../../../utils/layerClipboard';
 
 interface EditMenuProps {
   onClose: () => void;
@@ -74,6 +81,35 @@ export const EditMenu: React.FC<EditMenuProps> = ({ onClose }) => {
         <Redo2 size={13} /> Redo
       </Item>
       <Sep />
+      <Item
+        disabled={selectedLayer?.type !== 'image'}
+        onClick={() => {
+          void copySelectedLayerImage();
+          onClose();
+        }}
+        hint="⌘C"
+      >
+        <Copy size={13} /> Copy
+      </Item>
+      <Item
+        disabled={!selectedLayerId}
+        onClick={() => {
+          void cutSelectedLayer();
+          onClose();
+        }}
+        hint="⌘X"
+      >
+        <Scissors size={13} /> Cut
+      </Item>
+      <Item
+        onClick={() => {
+          void pasteImageFromClipboard();
+          onClose();
+        }}
+        hint="⌘V"
+      >
+        <ClipboardPaste size={13} /> Paste
+      </Item>
       <Item disabled={!selectedLayerId} onClick={() => { if (selectedLayerId) duplicateLayer(selectedLayerId); onClose(); }} hint="⌘J">
         <Copy size={13} /> Duplicate
       </Item>

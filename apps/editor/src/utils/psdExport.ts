@@ -42,6 +42,11 @@ const OUR_BLEND_TO_PSD: Partial<Record<BlendMode, string>> = {
   'soft-light': 'soft light',
   difference: 'difference',
   exclusion: 'exclusion',
+  lighter: 'linear dodge',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
 };
 
 function hexToRgb(hex: string): Color {

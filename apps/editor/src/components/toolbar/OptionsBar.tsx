@@ -15,6 +15,7 @@ import {
   TextOptions,
   ToneBrushOptions,
   TransformOptions,
+  MeasureOptions,
 } from './options';
 
 const TOOL_LABEL: Record<ToolType, string> = {
@@ -52,6 +53,7 @@ const TOOL_LABEL: Record<ToolType, string> = {
   mixer: 'Mixer Brush',
   subjectSelect: 'Select Subject',
   objectSelect: 'Object Selection',
+  measure: 'Measure',
 };
 
 const renderToolOptions = (tool: ToolType): React.ReactNode => {
@@ -103,6 +105,8 @@ const renderToolOptions = (tool: ToolType): React.ReactNode => {
       return <PenOptions />;
     case 'shape':
       return <ShapeOptions />;
+    case 'measure':
+      return <MeasureOptions />;
     default:
       return null;
   }

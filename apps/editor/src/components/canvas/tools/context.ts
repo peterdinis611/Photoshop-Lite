@@ -57,6 +57,9 @@ export function createToolSession(): ToolSession {
 
     eyedropperPreview: null,
 
+    measureStart: null,
+    measureEnd: null,
+
     throttlers: new Map(),
   };
 }

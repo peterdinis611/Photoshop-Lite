@@ -61,6 +61,7 @@ const CROSSHAIR_TOOLS = new Set<string>([
   'mixer',
   'subjectSelect',
   'objectSelect',
+  'measure',
 ]);
 
 const CONTENT_HIT_TOOLS = new Set<string>(['select']);

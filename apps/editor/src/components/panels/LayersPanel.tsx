@@ -42,6 +42,11 @@ const BLEND_MODES: { value: BlendMode; label: string }[] = [
   { value: 'soft-light', label: 'Soft Light' },
   { value: 'difference', label: 'Difference' },
   { value: 'exclusion', label: 'Exclusion' },
+  { value: 'lighter', label: 'Linear Dodge' },
+  { value: 'hue', label: 'Hue' },
+  { value: 'saturation', label: 'Saturation' },
+  { value: 'color', label: 'Color' },
+  { value: 'luminosity', label: 'Luminosity' },
 ];
 
 const LayerThumb: React.FC<{ layer: EditorLayer }> = ({ layer }) => {

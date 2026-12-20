@@ -1,5 +1,5 @@
 import React, { Activity, Suspense, lazy, startTransition, useEffect, useState, ViewTransition } from 'react';
-import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture, Layers2, Timer, Puzzle, BarChart, Braces, Bookmark } from 'pulsoicon-react';
+import { Layers, Sliders, Sparkles, Palette, History, Film, FolderArchive, PanelRightClose, PanelRightOpen, Aperture, Layers2, Timer, Puzzle, BarChart, Braces, Bookmark, ScanSearch } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { DarkroomSpinner } from '../ui/DarkroomSpinner';
 
@@ -46,6 +46,9 @@ const BrandKitPanel = lazy(() =>
 const PluginsPanel = lazy(() =>
   import('./PluginsPanel').then((m) => ({ default: m.PluginsPanel }))
 );
+const NavigatorPanel = lazy(() =>
+  import('./NavigatorPanel').then((m) => ({ default: m.NavigatorPanel }))
+);
 
 type TabType =
   | 'layers'
@@ -61,7 +64,8 @@ type TabType =
   | 'histogram'
   | 'variables'
   | 'brand'
-  | 'plugins';
+  | 'plugins'
+  | 'navigator';
 
 const STORAGE_KEY = 'px_sidebar_open';
 
@@ -86,6 +90,7 @@ const PANELS: { id: TabType; label: string; node: React.ReactNode }[] = [
   { id: 'variables', label: 'Variables', node: <VariablesPanel /> },
   { id: 'brand', label: 'Brand', node: <BrandKitPanel /> },
   { id: 'plugins', label: 'Plugins', node: <PluginsPanel /> },
+  { id: 'navigator', label: 'Navigator', node: <NavigatorPanel /> },
 ];
 
 function readOpenPreference(): boolean {
@@ -145,6 +150,7 @@ export const RightSidebar: React.FC = () => {
     { id: 'variables', label: 'Variables', icon: <Braces size={15} /> },
     { id: 'brand', label: 'Brand', icon: <Bookmark size={15} /> },
     { id: 'plugins', label: 'Plugins', icon: <Puzzle size={15} /> },
+    { id: 'navigator', label: 'Navigator', icon: <ScanSearch size={15} /> },
   ];
 
   const openToTab = (id: TabType) => {

@@ -126,7 +126,6 @@ const PSD_BLEND_MAP: Record<string, BlendMode> = {
   screen: 'screen',
   colordodge: 'color-dodge',
   'color dodge': 'color-dodge',
-  lineardodge: 'color-dodge',
   overlay: 'overlay',
   softlight: 'soft-light',
   'soft light': 'soft-light',
@@ -134,6 +133,13 @@ const PSD_BLEND_MAP: Record<string, BlendMode> = {
   'hard light': 'hard-light',
   difference: 'difference',
   exclusion: 'exclusion',
+  lineardodge: 'lighter',
+  'linear dodge': 'lighter',
+  add: 'lighter',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
 };
 
 function mapPsdBlendMode(raw: string | undefined): BlendMode {
