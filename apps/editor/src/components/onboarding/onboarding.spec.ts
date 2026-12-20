@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  formatTourDescription,
   hasCompletedOnboarding,
   markOnboardingComplete,
   ONBOARDING_STEPS,
@@ -23,6 +24,8 @@ describe('onboarding helpers', () => {
       expect(step.title.length).toBeGreaterThan(3);
       expect(step.body.length).toBeGreaterThan(10);
       expect(step.tips.length).toBeGreaterThan(0);
+      expect(step.element.startsWith('[data-tour=')).toBe(true);
+      expect(step.eyebrow.length).toBeGreaterThan(3);
     }
   });
 
@@ -38,5 +41,16 @@ describe('onboarding helpers', () => {
     expect(hasCompletedOnboarding()).toBe(false);
     localStorage.setItem(STORAGE_KEY, '1');
     expect(hasCompletedOnboarding()).toBe(true);
+  });
+
+  it('escapes tour copy before driver.js injects HTML', () => {
+    const html = formatTourDescription({
+      ...ONBOARDING_STEPS[0],
+      body: 'Use <script> & "quotes"',
+      tips: ['A < B'],
+    });
+    expect(html).toContain('Use &lt;script&gt; &amp; &quot;quotes&quot;');
+    expect(html).toContain('A &lt; B');
+    expect(html).not.toContain('<script>');
   });
 });

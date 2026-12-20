@@ -59,6 +59,7 @@ export const StatusBar: React.FC = () => {
       id="editor-status"
       className="shell-status status-bar"
       data-testid="editor-status-bar"
+      data-tour="tour-status"
       aria-label="Editor status"
       tabIndex={-1}
     >

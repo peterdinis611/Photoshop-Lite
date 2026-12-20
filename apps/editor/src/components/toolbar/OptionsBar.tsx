@@ -123,6 +123,7 @@ export const OptionsBar: React.FC = () => {
       className="shell-options h-9 bg-[var(--bg-toolbar)] border-b border-[var(--border-subtle)] px-3 flex items-center gap-3 text-[11px] text-[var(--text-muted)] select-none overflow-x-auto"
       role="region"
       aria-label={`${label} options`}
+      data-tour="tour-options"
     >
       <div className="flex items-center gap-1.5 shrink-0 pr-2.5 border-r border-[var(--border-subtle)]">
         <Move size={12} className="text-[var(--accent)]" aria-hidden />

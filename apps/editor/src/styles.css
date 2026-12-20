@@ -2816,12 +2816,24 @@ input[type='range'] {
 
 /* ── driver.js darkroom tour ── */
 .px-driver-popover.driver-popover {
-  background: #12141a;
+  background:
+    linear-gradient(180deg, rgba(212, 146, 58, 0.08), transparent 42%),
+    #12141a;
   color: #ece8e1;
   border: 1px solid #2a303c;
   border-radius: 12px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 146, 58, 0.12);
-  max-width: 320px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(212, 146, 58, 0.18);
+  max-width: 340px;
+  padding: 16px 16px 14px;
+}
+
+.px-driver-kicker {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #d4923a;
+  margin: 0 28px 8px 0;
 }
 
 .px-driver-popover .driver-popover-title {
@@ -2836,6 +2848,36 @@ input[type='range'] {
   font-size: 13px;
   line-height: 1.45;
   color: #8b929e;
+}
+
+.px-driver-popover .driver-popover-description p {
+  margin: 0;
+}
+
+.px-driver-tips {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid #2a303c;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.px-driver-tips li {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #d4923a;
+  padding-left: 10px;
+  position: relative;
+}
+
+.px-driver-tips li::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  color: #e8a84a;
 }
 
 .px-driver-popover .driver-popover-progress-text {
@@ -2871,6 +2913,11 @@ input[type='range'] {
   color: #5c6470;
 }
 
+.px-driver-popover .driver-popover-close-btn:hover,
+.px-driver-popover .driver-popover-close-btn:focus {
+  color: #ece8e1;
+}
+
 .px-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow,
 .px-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow,
 .px-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow,
@@ -2878,8 +2925,14 @@ input[type='range'] {
   border-color: #12141a;
 }
 
+/* SVG overlay — background would paint over the stage cutout */
 .driver-overlay {
-  background: #0b0c0f !important;
+  background: transparent !important;
+}
+
+.driver-active .driver-active-element {
+  outline: 1px solid rgba(232, 168, 74, 0.55);
+  outline-offset: 1px;
 }
 
 /* ── Status pages (404 / error) ───────────────────────────────── */
