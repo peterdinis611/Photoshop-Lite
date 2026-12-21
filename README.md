@@ -29,7 +29,7 @@ Browser darkroom editor — layers, retouch tools, local Neural Lab, and optiona
 The repo is a Vercel Services project: the Vite editor and the Nest API ship together.
 
 1. Import the Git repo in Vercel (Root Directory stays `.`).
-2. Framework comes from [`vercel.json`](vercel.json): `/api/*` → Nest, everything else → editor SPA.
+2. Framework comes from [`vercel.json`](vercel.json): `/api/*` → Nest, everything else → editor SPA. Install uses Bun’s hoisted linker and copies API packages into `apps/api/node_modules` so the function can boot.
 3. Set secrets in the Vercel project: `REPLICATE_API_TOKEN` and any stock/AI keys you use.
 4. Optional: `REDIS_URL` (Upstash) so cache and rate limits survive across function instances.
 5. Optional: `VITE_SITE_URL=https://your-domain` so canonical / Open Graph URLs match production.
