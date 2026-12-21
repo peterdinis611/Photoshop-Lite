@@ -53,8 +53,17 @@ function seoSiteUrlPlugin(siteUrl: string): Plugin {
   };
 }
 
+function vercelSiteUrl(): string | undefined {
+  const host =
+    process.env.VERCEL_ENV === 'production'
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+      : process.env.VERCEL_URL;
+  if (!host) return undefined;
+  return host.startsWith('http') ? host : `https://${host}`;
+}
+
 export default defineConfig(() => {
-  const siteUrl = normalizeSiteUrl(process.env.VITE_SITE_URL);
+  const siteUrl = normalizeSiteUrl(process.env.VITE_SITE_URL || vercelSiteUrl());
 
   return {
     root: import.meta.dirname,

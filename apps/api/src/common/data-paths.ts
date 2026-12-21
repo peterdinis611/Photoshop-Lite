@@ -6,6 +6,10 @@ export function getDataRoot(): string {
   if (process.env.DATA_DIR) {
     return path.resolve(process.env.DATA_DIR);
   }
+  // Vercel Functions only have a writable /tmp. Contents are ephemeral.
+  if (process.env.VERCEL) {
+    return path.resolve('/tmp/photoshoplite-data');
+  }
   return path.resolve(process.cwd(), 'apps/api/data');
 }
 

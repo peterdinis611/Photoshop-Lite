@@ -1,0 +1,7 @@
+apps/editor-e2e
+apps/api/data
+docs
+.turbo
+coverage
+**/*.spec.ts
+**/*.spec.tsx

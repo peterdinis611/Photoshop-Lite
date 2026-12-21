@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import * as express from 'express';
 import { GlobalExceptionFilter } from './common/global-exception.filter';
+import { resolveCorsOrigins } from './common/cors-origins';
 
 async function bootstrap() {
   // Disable Nest's default body parser so we can apply per-route size limits.
@@ -16,10 +17,7 @@ async function bootstrap() {
   const expressApp = app.getHttpAdapter().getInstance() as express.Express;
   expressApp.set('trust proxy', 1);
 
-  const corsOrigins = (process.env.CORS_ORIGINS || 'http://localhost:4200')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const corsOrigins = resolveCorsOrigins();
 
   if (corsOrigins.includes('*')) {
     throw new Error(

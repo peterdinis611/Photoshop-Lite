@@ -24,6 +24,29 @@ Browser darkroom editor — layers, retouch tools, local Neural Lab, and optiona
 - **API cache** — Nest `CacheModule` for project lists/details, assets list, and fonts catalog
 - **Export** — PNG / JPEG / WEBP with transparent background and scale
 
+## Deploy on Vercel
+
+The repo is a Vercel Services project: the Vite editor and the Nest API ship together.
+
+1. Import the Git repo in Vercel (Root Directory stays `.`).
+2. Framework comes from [`vercel.json`](vercel.json): `/api/*` → Nest, everything else → editor SPA.
+3. Set secrets in the Vercel project: `REPLICATE_API_TOKEN` and any stock/AI keys you use.
+4. Optional: `REDIS_URL` (Upstash) so cache and rate limits survive across function instances.
+5. Optional: `VITE_SITE_URL=https://your-domain` so canonical / Open Graph URLs match production.
+
+Same-origin `/api` is used automatically. Preview URLs are allowed by CORS.
+
+Limits to know:
+
+- Cloud projects/assets on Vercel live in `/tmp` and disappear when the instance recycles. Local `.pslite` save/export still works in the browser.
+- Function request bodies are 4.5 MB by default (20 MiB opt-in on Pro). Huge cloud saves can 413.
+- Without provider keys, Cloud Lab fails; local Revive / Cutout / export keep working.
+
+```sh
+npx vercel        # preview
+npx vercel --prod # production
+```
+
 ## Quick start
 
 ```sh
