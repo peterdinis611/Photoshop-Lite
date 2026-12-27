@@ -1,93 +1,34 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { loadKonvaImage } from '@photoshop-lite/editor-konva';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { DEFAULT_ADJUSTMENTS } from '@photoshop-lite/editor-core';
 import { useEditorStore } from '../../store/editorStore';
 import { GitCompare, X } from 'pulsoicon-react';
+import type { EditorLayer } from '../../types/editor';
+import { DocumentPreviewStage } from './DocumentPreviewStage';
 
 interface BeforeAfterSliderProps {
   onClose: () => void;
 }
 
-function paintCheckerboard(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  size = 16
-) {
-  for (let y = 0; y < height; y += size) {
-    for (let x = 0; x < width; x += size) {
-      ctx.fillStyle = (x / size + y / size) % 2 === 0 ? '#303030' : '#404040';
-      ctx.fillRect(x, y, size, size);
-    }
-  }
+function originalLayers(layers: EditorLayer[]): EditorLayer[] {
+  return layers.map((layer) => {
+    if (layer.type !== 'image') return layer;
+    return {
+      ...layer,
+      src: layer.originalSrc || layer.src,
+      adjustments: { ...DEFAULT_ADJUSTMENTS },
+    };
+  });
 }
 
 export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({ onClose }) => {
   const { layers, canvasWidth, canvasHeight, backgroundColor } = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
-  const beforeCanvasRef = useRef<HTMLCanvasElement>(null);
-  const afterCanvasRef = useRef<HTMLCanvasElement>(null);
   const sliderXRef = useRef(50);
   const [sliderX, setSliderX] = useState(50);
   const draggingRef = useRef(false);
   const rafRef = useRef(0);
-
-  const renderCanvas = useCallback(
-    async (canvas: HTMLCanvasElement, useOriginal: boolean) => {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      canvas.width = canvasWidth;
-      canvas.height = canvasHeight;
-
-      if (backgroundColor !== 'transparent') {
-        ctx.fillStyle = backgroundColor;
-        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      } else {
-        paintCheckerboard(ctx, canvasWidth, canvasHeight);
-      }
-
-      // Prefetch all image srcs through the shared cache (deduped).
-      const jobs = layers
-        .filter((l) => l.visible && l.type === 'image')
-        .map(async (layer) => {
-          if (layer.type !== 'image') return null;
-          const src = useOriginal ? layer.originalSrc || layer.src : layer.src;
-          const img = await loadKonvaImage(src);
-          return { layer, img };
-        });
-
-      const loaded = await Promise.all(jobs);
-
-      for (const item of loaded) {
-        if (!item?.img) continue;
-        const { layer, img } = item;
-        ctx.save();
-        ctx.globalAlpha = layer.opacity;
-        ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-        ctx.translate(layer.x + layer.width / 2, layer.y + layer.height / 2);
-        ctx.rotate((layer.rotation * Math.PI) / 180);
-        ctx.scale(layer.scaleX, layer.scaleY);
-        ctx.drawImage(img, -layer.width / 2, -layer.height / 2, layer.width, layer.height);
-        ctx.restore();
-      }
-    },
-    [layers, canvasWidth, canvasHeight, backgroundColor]
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    const run = async () => {
-      if (beforeCanvasRef.current && !cancelled) {
-        await renderCanvas(beforeCanvasRef.current, true);
-      }
-      if (afterCanvasRef.current && !cancelled) {
-        await renderCanvas(afterCanvasRef.current, false);
-      }
-    };
-    void run();
-    return () => {
-      cancelled = true;
-    };
-  }, [renderCanvas]);
+  const beforeLayers = useMemo(() => originalLayers(layers), [layers]);
 
   const updateSliderFromClientX = useCallback((clientX: number) => {
     const el = containerRef.current;
@@ -129,12 +70,15 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({ onClose })
     };
   }, []);
 
-  const viewW = Math.min(canvasWidth, 900);
-  const viewH = Math.min(canvasHeight * (viewW / canvasWidth), 600);
+  const maxW = Math.min(900, typeof window === 'undefined' ? 900 : window.innerWidth * 0.86);
+  const maxH = Math.min(600, typeof window === 'undefined' ? 600 : window.innerHeight * 0.62);
+  const fit = Math.min(maxW / Math.max(1, canvasWidth), maxH / Math.max(1, canvasHeight), 1);
+  const viewW = Math.max(1, Math.round(canvasWidth * fit));
+  const viewH = Math.max(1, Math.round(canvasHeight * fit));
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90"
       onClick={onClose}
       role="presentation"
     >
@@ -169,20 +113,29 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({ onClose })
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <canvas
-            ref={beforeCanvasRef}
-            className="absolute inset-0 h-full w-full"
-            style={{ objectFit: 'contain' }}
-          />
+          <div className="absolute inset-0">
+            <DocumentPreviewStage
+              layers={beforeLayers}
+              canvasWidth={canvasWidth}
+              canvasHeight={canvasHeight}
+              backgroundColor={backgroundColor}
+              width={viewW}
+              height={viewH}
+              foldAdjustments={false}
+            />
+          </div>
 
           <div
             className="absolute inset-0"
-            style={{ clipPath: `inset(0 ${100 - sliderX}% 0 0)` }}
+            style={{ clipPath: `inset(0 0 0 ${sliderX}%)` }}
           >
-            <canvas
-              ref={afterCanvasRef}
-              className="h-full w-full"
-              style={{ objectFit: 'contain' }}
+            <DocumentPreviewStage
+              layers={layers}
+              canvasWidth={canvasWidth}
+              canvasHeight={canvasHeight}
+              backgroundColor={backgroundColor}
+              width={viewW}
+              height={viewH}
             />
           </div>
 
@@ -220,6 +173,7 @@ export const BeforeAfterSlider: React.FC<BeforeAfterSliderProps> = ({ onClose })
           Drag the divider to compare original vs. edited. Click outside to close.
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

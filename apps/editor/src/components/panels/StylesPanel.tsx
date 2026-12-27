@@ -1,6 +1,7 @@
 import React from 'react';
 import { Layers, Sparkles } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
+import { ColorSwatch } from '../ui/color-swatch';
 import { BlendIfSection } from './BlendIfSection';
 import { VideoControls } from './VideoControls';
 
@@ -131,11 +132,12 @@ export const StylesPanel: React.FC = () => {
           <div className="flex items-center justify-between">
             <span>Fill</span>
             <div className="flex items-center gap-2">
-              <input
-                type="color"
+              <ColorSwatch
                 value={selectedLayer.fill}
-                onChange={(e) => updateLayer(selectedLayer.id, { fill: e.target.value })}
-                className="w-6 h-6 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+                onChange={(hex) => updateLayer(selectedLayer.id, { fill: hex })}
+                label="Fill"
+                side="left"
+                className="h-6 w-6"
               />
               <span className="font-mono-ui text-[11px]">{selectedLayer.fill}</span>
             </div>
@@ -143,11 +145,12 @@ export const StylesPanel: React.FC = () => {
           <div className="flex items-center justify-between">
             <span>Stroke</span>
             <div className="flex items-center gap-2">
-              <input
-                type="color"
+              <ColorSwatch
                 value={selectedLayer.stroke}
-                onChange={(e) => updateLayer(selectedLayer.id, { stroke: e.target.value })}
-                className="w-6 h-6 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+                onChange={(hex) => updateLayer(selectedLayer.id, { stroke: hex })}
+                label="Stroke"
+                side="left"
+                className="h-6 w-6"
               />
               <input
                 type="number"
@@ -268,11 +271,12 @@ export const StylesPanel: React.FC = () => {
           <span className="font-semibold text-[var(--text-faint)] uppercase tracking-wider text-[10px]">
             Stroke & border
           </span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.stroke || '#ffffff'}
-            onChange={(e) => updateStyle('stroke', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('stroke', hex)}
+            label="Stroke color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <div className="flex items-center justify-between">
@@ -298,11 +302,12 @@ export const StylesPanel: React.FC = () => {
           <span className="font-semibold text-[var(--text-faint)] uppercase tracking-wider text-[10px]">
             Drop shadow
           </span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.shadowColor || '#000000'}
-            onChange={(e) => updateStyle('shadowColor', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('shadowColor', hex)}
+            label="Shadow color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <div className="flex items-center justify-between">
@@ -365,11 +370,12 @@ export const StylesPanel: React.FC = () => {
           <span className="font-semibold text-[var(--text-faint)] uppercase tracking-wider text-[10px] flex items-center gap-1">
             <Sparkles size={11} className="text-[var(--accent-hot)]" /> Outer glow
           </span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.outerGlowColor || '#e8a84a'}
-            onChange={(e) => updateStyle('outerGlowColor', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('outerGlowColor', hex)}
+            label="Outer glow color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <p className="text-[10px] text-[var(--text-faint)] -mt-1">
@@ -399,11 +405,12 @@ export const StylesPanel: React.FC = () => {
         </span>
         <div className="flex items-center justify-between">
           <span>Color</span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.innerShadowColor || '#000000'}
-            onChange={(e) => updateStyle('innerShadowColor', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('innerShadowColor', hex)}
+            label="Inner shadow color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <div className="flex items-center justify-between">
@@ -465,11 +472,12 @@ export const StylesPanel: React.FC = () => {
         </span>
         <div className="flex items-center justify-between">
           <span>Color</span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.satinColor || '#ffffff'}
-            onChange={(e) => updateStyle('satinColor', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('satinColor', hex)}
+            label="Satin color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <div className="flex items-center justify-between">
@@ -492,11 +500,12 @@ export const StylesPanel: React.FC = () => {
         </span>
         <div className="flex items-center justify-between">
           <span>Color</span>
-          <input
-            type="color"
+          <ColorSwatch
             value={styles.patternOverlayColor || '#d4923a'}
-            onChange={(e) => updateStyle('patternOverlayColor', e.target.value)}
-            className="w-5 h-5 rounded border border-[var(--border-subtle)] cursor-pointer bg-transparent"
+            onChange={(hex) => updateStyle('patternOverlayColor', hex)}
+            label="Pattern overlay color"
+            side="left"
+            className="h-5 w-5"
           />
         </div>
         <div className="flex items-center justify-between">

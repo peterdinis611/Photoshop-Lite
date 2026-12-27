@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('sonner', () => ({
-  toast: {
-    success: vi.fn((msg: string, opts?: unknown) => ({ id: 's', msg, opts })),
-    error: vi.fn((msg: string, opts?: unknown) => ({ id: 'e', msg, opts })),
-    message: vi.fn((msg: string, opts?: unknown) => ({ id: 'm', msg, opts })),
-    loading: vi.fn((msg: string, opts?: unknown) => ({ id: 'l', msg, opts })),
+vi.mock('sileo', () => ({
+  sileo: {
+    show: vi.fn((opts: unknown) => ({ id: 'l', opts })),
+    success: vi.fn((opts: unknown) => ({ id: 's', opts })),
+    error: vi.fn((opts: unknown) => ({ id: 'e', opts })),
+    info: vi.fn((opts: unknown) => ({ id: 'm', opts })),
     dismiss: vi.fn(),
+    clear: vi.fn(),
   },
 }));
 
-import { toast } from 'sonner';
+import { sileo } from 'sileo';
 import { notify } from './notify';
 
 describe('notify', () => {
@@ -18,38 +19,62 @@ describe('notify', () => {
     vi.clearAllMocks();
   });
 
-  it('forwards success / error / info / loading to sonner', () => {
+  it('forwards success / error / info / loading to sileo', () => {
     notify.success('Saved', 'cloud');
     notify.error('Failed', 'boom');
     notify.info('Note');
     notify.loading('Working');
 
-    expect(toast.success).toHaveBeenCalledWith('Saved', { description: 'cloud' });
-    expect(toast.error).toHaveBeenCalledWith('Failed', { description: 'boom' });
-    expect(toast.message).toHaveBeenCalledWith('Note', { description: undefined });
-    expect(toast.loading).toHaveBeenCalledWith('Working', { description: undefined });
+    expect(sileo.success).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Saved', description: 'cloud' })
+    );
+    expect(sileo.error).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Failed', description: 'boom' })
+    );
+    expect(sileo.info).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Note', description: undefined })
+    );
+    expect(sileo.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Working',
+        description: undefined,
+        type: 'loading',
+        duration: null,
+      })
+    );
   });
 
   it('uses a stable AI toast id for loading → success → dismiss', () => {
     notify.ai.loading('Cutout', '40%');
-    expect(toast.loading).toHaveBeenCalledWith('Cutout', {
-      id: notify.ai.id,
-      description: '40%',
-    });
+    expect(sileo.show).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: notify.ai.id,
+        title: 'Cutout',
+        description: '40%',
+        type: 'loading',
+        duration: null,
+      })
+    );
 
     notify.ai.success('Done', 'Layer ready');
-    expect(toast.success).toHaveBeenCalledWith('Done', {
-      id: notify.ai.id,
-      description: 'Layer ready',
-    });
+    expect(sileo.success).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: notify.ai.id,
+        title: 'Done',
+        description: 'Layer ready',
+      })
+    );
 
     notify.ai.error('Failed', 'timeout');
-    expect(toast.error).toHaveBeenCalledWith('Failed', {
-      id: notify.ai.id,
-      description: 'timeout',
-    });
+    expect(sileo.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: notify.ai.id,
+        title: 'Failed',
+        description: 'timeout',
+      })
+    );
 
     notify.ai.dismiss();
-    expect(toast.dismiss).toHaveBeenCalledWith(notify.ai.id);
+    expect(sileo.dismiss).toHaveBeenCalledWith(notify.ai.id);
   });
 });

@@ -3,7 +3,17 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM"],
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@photoshop-lite/shared-types": ["../../libs/shared/types/src/index.ts"],
+      "@photoshop-lite/ai": ["../../libs/ai/src/index.ts"],
+      "@photoshop-lite/logger": ["../../libs/logger/src/index.ts"],
+      "@photoshop-lite/editor-core": ["../../libs/editor-core/src/index.ts"],
+      "@photoshop-lite/editor-ai-client": ["../../libs/editor-ai-client/src/index.ts"],
+      "@photoshop-lite/editor-konva": ["../../libs/editor-konva/src/index.ts"]
+    }
   },
   "exclude": [
     "out-tsc",

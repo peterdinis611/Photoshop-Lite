@@ -25,7 +25,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 /**
- * Bridges store `aiStatus` into Sonner — one toast id so progress → done/error animates in place.
+ * Bridges store `aiStatus` into Sileo — one toast id so progress → done/error animates in place.
  */
 export function FloatingAIStatusToast() {
   const aiStatus = useEditorStore((s) => s.aiStatus);

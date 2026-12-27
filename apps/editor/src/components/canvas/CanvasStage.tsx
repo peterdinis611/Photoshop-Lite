@@ -1,23 +1,13 @@
-import React, { useRef, useEffect, useEffectEvent, useState, useCallback, useMemo } from 'react';
+import React, { useRef, useEffect, useEffectEvent, useState, useCallback } from 'react';
 import { Stage, Layer, FastLayer, Transformer, Rect, Line, Text as KonvaText } from 'react-konva';
 import Konva from 'konva';
 import { useThrottledCallback } from '@tanstack/react-pacer';
 import { useShallow } from 'zustand/react/shallow';
-import { registerStage, listeningPolicy } from '@photoshop-lite/editor-konva';
+import { listeningPolicy, useKonvaStage } from '@photoshop-lite/editor-konva';
 import { useEditorStore } from '../../store/editorStore';
 import { getSelectedIds } from '../../store/helpers';
-import type { EditorLayer } from '../../types/editor';
-import { ImageLayerItem } from './ImageLayerItem';
-import { LottieLayerItem } from './LottieLayerItem';
-import { TextLayerItem } from './TextLayerItem';
-import { ShapeLayerItem } from './ShapeLayerItem';
-import { DrawingLayerItem } from './DrawingLayerItem';
-import { PathLayerItem } from './PathLayerItem';
-import { GradientLayerItem } from './GradientLayerItem';
 import { AdjustmentLayerItem } from './AdjustmentLayerItem';
-import { GroupLayerItem } from './GroupLayerItem';
-import { VideoLayerItem } from './VideoLayerItem';
-import { applyAdjustmentLayers } from './adjustmentComposite';
+import { DocumentLayers } from './DocumentLayers';
 import { CanvasRulers } from './CanvasRulers';
 import { CanvasGrid } from './CanvasGrid';
 // Importing the tools index registers every tool handler (pointer logic lives there)
@@ -47,10 +37,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
   const stageRef = useRef<Konva.Stage>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
 
-  const setStageRef = useCallback((node: Konva.Stage | null) => {
-    stageRef.current = node;
-    registerStage(node);
-  }, []);
+  const { setStage } = useKonvaStage();
+  const setStageRef = useCallback(
+    (node: Konva.Stage | null) => {
+      stageRef.current = node;
+      setStage(node);
+    },
+    [setStage]
+  );
 
   const {
     canvasWidth,
@@ -111,24 +105,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
       transformMode: s.transformMode,
     }))
   );
-
-  // Image layers with any adjustment layers above them folded into their filter settings
-  const renderLayers = useMemo(() => applyAdjustmentLayers(layers), [layers]);
-
-  const layersById = useMemo(() => {
-    const map = new Map<string, EditorLayer>();
-    for (const l of renderLayers) map.set(l.id, l);
-    return map;
-  }, [renderLayers]);
-
-  /** Groups that hide their children on canvas (collapsed or invisible). */
-  const hiddenGroupIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const l of layers) {
-      if (l.type === 'group' && (!l.visible || l.expanded === false)) set.add(l.id);
-    }
-    return set;
-  }, [layers]);
 
   const [containerSize, setContainerSize] = useState({ width: 1000, height: 700 });
   const [keepRatio, setKeepRatio] = useState(false);
@@ -313,12 +289,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
   );
 
   const handleWheel = useCallback(
-    (e: React.WheelEvent) => {
-      e.preventDefault();
+    (e: Konva.KonvaEventObject<WheelEvent>) => {
+      e.evt.preventDefault();
       applyWheel({
-        deltaX: e.deltaX,
-        deltaY: e.deltaY,
-        zoomMode: e.ctrlKey || e.metaKey || e.altKey,
+        deltaX: e.evt.deltaX,
+        deltaY: e.evt.deltaY,
+        zoomMode: e.evt.ctrlKey || e.evt.metaKey || e.evt.altKey,
       });
     },
     [applyWheel]
@@ -440,7 +416,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
     <div
       className={`canvas-stage-shell relative w-full h-full overflow-hidden select-none bg-[var(--bg-app)] ${getCursorClass()}`}
       style={{ touchAction: 'none' }}
-      onWheel={handleWheel}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -487,6 +462,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
         onMouseDown={dispatch.onMouseDown}
         onMouseMove={dispatch.onMouseMove}
         onMouseUp={dispatch.onMouseUp}
+        onWheel={handleWheel}
         onDragMove={handleDragMove}
       >
         <Layer
@@ -516,124 +492,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ containerRef }) => {
           />
 
           {/* Document Layers (rendered in array order: bottom to top) */}
-          {renderLayers.map((layer) => {
-            if (layer.type === 'group') {
-              if (layer.parentGroupId && hiddenGroupIds.has(layer.parentGroupId)) return null;
-              if (!layer.visible || layer.expanded === false) return null;
-              const members = layers.filter((l) => l.parentGroupId === layer.id);
-              return (
-                <GroupLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  members={members}
-                  isSelected={layer.id === selectedLayerId}
-                  onSelect={() => pickLayer(layer.id)}
-                />
-              );
-            }
-            if (layer.parentGroupId && hiddenGroupIds.has(layer.parentGroupId)) return null;
-            const isSelected = layer.id === selectedLayerId;
-
-            if (layer.type === 'image') {
-              const clipTarget = layer.clippingMaskToId
-                ? layersById.get(layer.clippingMaskToId)
-                : undefined;
-              const maskPathId = layer.vectorMaskPathId;
-              const maskLayer = maskPathId ? layersById.get(maskPathId) : undefined;
-              const vectorMaskPath =
-                maskLayer?.type === 'path' ? maskLayer : undefined;
-              return (
-                <ImageLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  clipTarget={clipTarget}
-                  vectorMaskPath={vectorMaskPath}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'lottie') {
-              return (
-                <LottieLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'text') {
-              return (
-                <TextLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'shape') {
-              return (
-                <ShapeLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'drawing') {
-              return (
-                <DrawingLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'path') {
-              return (
-                <PathLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'video') {
-              return (
-                <VideoLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            if (layer.type === 'gradient') {
-              return (
-                <GradientLayerItem
-                  key={layer.id}
-                  layer={layer}
-                  isSelected={isSelected}
-                  onSelect={() => pickLayer(layer.id)}
-                  onChange={(updates) => updateLayer(layer.id, updates)}
-                />
-              );
-            }
-            // Adjustment layers are folded into image filters and shown as badges in the UI layer
-            return null;
-          })}
+          <DocumentLayers
+            layers={layers}
+            selectedLayerId={selectedLayerId}
+            onSelect={pickLayer}
+            onChange={(id, updates) => updateLayer(id, updates)}
+          />
         </Layer>
 
         {/* FastLayer: guides / previews — no hit-testing, cheaper redraws */}

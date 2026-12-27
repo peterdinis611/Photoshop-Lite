@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
 import { getSelectedIds } from '../../store/helpers';
 import { notify } from '../../utils/notify';
+import { ColorSwatch } from '../ui/color-swatch';
 
 const btn =
   'flex items-center gap-1 px-2 py-1 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent-hot)] text-[11px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
@@ -97,13 +98,13 @@ export const BrandKitPanel: React.FC = () => {
                     style={{ background: color }}
                     aria-label={`Swatch ${color}`}
                   />
-                  <input
-                    type="color"
+                  <ColorSwatch
                     value={color}
-                    onChange={(e) => setBrandPaletteColor(pi, ci, e.target.value)}
-                    className="absolute -top-1 -right-1 w-3 h-3 opacity-0 group-hover:opacity-100 cursor-pointer"
+                    onChange={(hex) => setBrandPaletteColor(pi, ci, hex)}
                     title="Edit swatch"
-                    aria-label="Edit swatch"
+                    label="Edit swatch"
+                    side="left"
+                    className="absolute -top-1 -right-1 h-3 w-3 border border-[var(--border-strong)] opacity-0 group-hover:opacity-100"
                   />
                 </div>
               ))}

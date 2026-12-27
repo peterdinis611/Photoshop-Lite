@@ -28,6 +28,7 @@ import { getSelectedIds } from '../../store/helpers';
 import { BlendMode, EditorLayer } from '../../types/editor';
 import { IMAGE_ACCEPT, loadImageFiles } from '../../utils/loadImageFiles';
 import { SmartFiltersSection } from './SmartFiltersSection';
+import { useLayerThumb } from '../../hooks/useLayerThumb';
 
 const BLEND_MODES: { value: BlendMode; label: string }[] = [
   { value: 'source-over', label: 'Normal' },
@@ -50,6 +51,14 @@ const BLEND_MODES: { value: BlendMode; label: string }[] = [
 ];
 
 const LayerThumb: React.FC<{ layer: EditorLayer }> = ({ layer }) => {
+  const thumb = useLayerThumb(layer.id, layer.visible);
+  if (thumb) {
+    return (
+      <div className="w-8 h-8 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0">
+        <img src={thumb} alt="" className="w-full h-full object-contain" draggable={false} />
+      </div>
+    );
+  }
   if (layer.type === 'image') {
     return (
       <div className="w-8 h-8 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-app)] shrink-0">

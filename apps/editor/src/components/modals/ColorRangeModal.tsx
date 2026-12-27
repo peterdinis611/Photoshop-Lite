@@ -3,6 +3,7 @@ import { X, Pipette } from 'pulsoicon-react';
 import { colorRangeSelect } from '@photoshop-lite/editor-core';
 import { useEditorStore } from '../../store/editorStore';
 import { notify } from '../../utils/notify';
+import { ColorSwatch } from '../ui/color-swatch';
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const h = hex.replace('#', '');
@@ -98,11 +99,11 @@ export const ColorRangeModal: React.FC = () => {
             <span className="flex items-center gap-1.5">
               <Pipette size={12} /> Sample
             </span>
-            <input
-              type="color"
+            <ColorSwatch
               value={sample}
-              onChange={(e) => setSample(e.target.value)}
-              className="h-7 w-10 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+              onChange={setSample}
+              label="Sample color"
+              className="h-7 w-10"
             />
           </label>
           <label className="flex items-center justify-between gap-3">

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { exportDocumentToDataUrl, getStage } from '@photoshop-lite/editor-konva';
+import { Rect } from 'react-konva';
+import { useKonvaStage } from '@photoshop-lite/editor-konva';
 import { useEditorStore } from '../../store/editorStore';
+import { DocumentPreviewStage } from '../canvas/DocumentPreviewStage';
 
 export const NavigatorPanel: React.FC = () => {
-  const layers = useEditorStore((s) => s.layers);
   const canvasWidth = useEditorStore((s) => s.canvasWidth);
   const canvasHeight = useEditorStore((s) => s.canvasHeight);
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
@@ -12,78 +13,54 @@ export const NavigatorPanel: React.FC = () => {
   const setPan = useEditorStore((s) => s.setPan);
   const setZoom = useEditorStore((s) => s.setZoom);
   const isDocumentOpen = useEditorStore((s) => s.isDocumentOpen);
+  const layers = useEditorStore((s) => s.layers);
+  const { stage } = useKonvaStage();
 
-  const [src, setSrc] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
-
-  const sourceKey = `${canvasWidth}x${canvasHeight}:${backgroundColor}:${layers
-    .map((l) => `${l.id}${l.visible ? 1 : 0}${l.opacity}${l.x}${l.y}${'src' in l ? String((l as { src?: string }).src).length : 0}`)
-    .join('|')}`;
+  const [box, setBox] = useState({ width: 220, height: 140 });
 
   useEffect(() => {
-    if (!isDocumentOpen || layers.length === 0) {
-      setSrc(null);
-      return;
-    }
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setBusy(true);
-      try {
-        const url = await exportDocumentToDataUrl({
-          format: 'jpeg',
-          quality: 0.72,
-          scale: Math.min(1, 220 / Math.max(canvasWidth, canvasHeight)),
-          transparentBackground: backgroundColor === 'transparent',
-          backgroundColor: backgroundColor === 'transparent' ? 'transparent' : backgroundColor,
-          canvasWidth,
-          canvasHeight,
-        });
-        if (!cancelled) setSrc(url);
-      } catch {
-        if (!cancelled) setSrc(null);
-      } finally {
-        if (!cancelled) setBusy(false);
-      }
-    }, 240);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [sourceKey, isDocumentOpen, layers.length, canvasWidth, canvasHeight, backgroundColor]);
+    const el = boxRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      setBox({
+        width: Math.max(1, Math.round(entry.contentRect.width)),
+        height: Math.max(1, Math.round(entry.contentRect.height)),
+      });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const panToDoc = useCallback(
     (docX: number, docY: number) => {
-      const stage = getStage();
       if (!stage) return;
       setPan({
         x: stage.width() / 2 - docX * zoom,
         y: stage.height() / 2 - docY * zoom,
       });
     },
-    [setPan, zoom]
+    [setPan, stage, zoom]
   );
 
-  const onPointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    const el = boxRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const nx = (e.clientX - r.left) / r.width;
-    const ny = (e.clientY - r.top) / r.height;
-    panToDoc(nx * canvasWidth, ny * canvasHeight);
-  };
-
-  const stage = getStage();
-  const vis = stage
-    ? {
-        x: -pan.x / zoom,
-        y: -pan.y / zoom,
-        w: stage.width() / zoom,
-        h: stage.height() / zoom,
-      }
-    : null;
+  const vis =
+    stage && canvasWidth > 0
+      ? {
+          x: -pan.x / zoom,
+          y: -pan.y / zoom,
+          w: stage.width() / zoom,
+          h: stage.height() / zoom,
+        }
+      : null;
+  const previewScale = Math.min(
+    box.width / Math.max(1, canvasWidth),
+    box.height / Math.max(1, canvasHeight)
+  );
 
   const aspect = canvasWidth / Math.max(1, canvasHeight);
+  const empty = !isDocumentOpen || layers.length === 0;
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-panel)] select-none text-xs animate-panel-in">
@@ -106,31 +83,71 @@ export const NavigatorPanel: React.FC = () => {
           aria-label="Document navigator"
           className="relative w-full overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-app)] cursor-crosshair"
           style={{ aspectRatio: `${aspect}` }}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            onPointer(e);
-          }}
-          onPointerMove={(e) => {
-            if (e.buttons !== 1) return;
-            onPointer(e);
-          }}
         >
-          {src ? (
-            <img src={src} alt="" className="absolute inset-0 w-full h-full object-fill pointer-events-none" />
-          ) : (
+          {empty ? (
             <div className="absolute inset-0 flex items-center justify-center text-[10px] font-mono-ui text-[var(--text-faint)]">
-              {busy ? 'sampling…' : 'No preview'}
+              No preview
             </div>
-          )}
-          {vis && (
-            <div
-              className="absolute border border-[var(--accent-hot)] shadow-[0_0_0_999px_rgba(8,8,10,0.45)] pointer-events-none"
-              style={{
-                left: `${(vis.x / canvasWidth) * 100}%`,
-                top: `${(vis.y / canvasHeight) * 100}%`,
-                width: `${(vis.w / canvasWidth) * 100}%`,
-                height: `${(vis.h / canvasHeight) * 100}%`,
+          ) : (
+            <DocumentPreviewStage
+              layers={layers}
+              canvasWidth={canvasWidth}
+              canvasHeight={canvasHeight}
+              backgroundColor={backgroundColor}
+              width={box.width}
+              height={box.height}
+              listening
+              onDocumentPointer={(docX, docY, e) => {
+                if (e.type === 'pointermove' && e.evt.buttons !== 1) return;
+                panToDoc(docX, docY);
               }}
+              overlay={
+                vis ? (
+                  <>
+                    <Rect
+                      x={0}
+                      y={0}
+                      width={canvasWidth}
+                      height={Math.max(0, vis.y)}
+                      fill="rgba(8,8,10,0.45)"
+                      listening={false}
+                    />
+                    <Rect
+                      x={0}
+                      y={vis.y + vis.h}
+                      width={canvasWidth}
+                      height={Math.max(0, canvasHeight - (vis.y + vis.h))}
+                      fill="rgba(8,8,10,0.45)"
+                      listening={false}
+                    />
+                    <Rect
+                      x={0}
+                      y={vis.y}
+                      width={Math.max(0, vis.x)}
+                      height={vis.h}
+                      fill="rgba(8,8,10,0.45)"
+                      listening={false}
+                    />
+                    <Rect
+                      x={vis.x + vis.w}
+                      y={vis.y}
+                      width={Math.max(0, canvasWidth - (vis.x + vis.w))}
+                      height={vis.h}
+                      fill="rgba(8,8,10,0.45)"
+                      listening={false}
+                    />
+                    <Rect
+                      x={vis.x}
+                      y={vis.y}
+                      width={vis.w}
+                      height={vis.h}
+                      stroke="#e8a84a"
+                      strokeWidth={1.25 / Math.max(0.01, previewScale)}
+                      listening={false}
+                    />
+                  </>
+                ) : null
+              }
             />
           )}
         </div>

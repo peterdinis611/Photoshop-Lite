@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, FilePlus } from 'pulsoicon-react';
 import { useEditorStore } from '../../store/editorStore';
+import { ColorSwatch } from '../ui/color-swatch';
 
 const PRESETS = [
   { name: 'Instagram Square', width: 1080, height: 1080, desc: '1:1 social' },
@@ -144,11 +145,12 @@ export const NewCanvasModal: React.FC = () => {
               ))}
             </div>
             {bgChoice === 'custom' && (
-              <input
-                type="color"
+              <ColorSwatch
                 value={customColor}
-                onChange={(e) => setCustomColor(e.target.value)}
-                className="mt-1 h-9 w-full cursor-pointer rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--bg-app)]"
+                onChange={setCustomColor}
+                label="Custom background"
+                side="top"
+                className="mt-1 h-9 w-full"
               />
             )}
           </div>

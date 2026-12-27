@@ -49,6 +49,7 @@ import { useEditorStore } from '../../store/editorStore';
 import { ToolType, ShapeType } from '../../types/editor';
 import { BeforeAfterSlider } from '../canvas/BeforeAfterSlider';
 import { ColorField } from '../ui/ColorField';
+import { ColorSwatch } from '../ui/color-swatch';
 import { AnimatedMenu, MenuLabel } from '../ui/AnimatedMenu';
 
 type ToolId =
@@ -877,30 +878,20 @@ export const ToolsPanel: React.FC = () => {
           )}
 
           <div className="relative w-10 h-10">
-            <label
+            <ColorSwatch
+              value={secondaryColor}
+              onChange={setSecondaryColor}
               title="Secondary Color"
-              className="absolute bottom-0 right-0 w-6 h-6 rounded-md border-2 border-[var(--bg-panel)] shadow cursor-pointer overflow-hidden z-10 hover:scale-105 transition-transform"
-              style={{ backgroundColor: secondaryColor }}
-            >
-              <input
-                type="color"
-                value={secondaryColor}
-                onChange={(e) => setSecondaryColor(e.target.value)}
-                className="opacity-0 w-full h-full cursor-pointer"
-              />
-            </label>
-            <label
+              label="Secondary color"
+              className="absolute bottom-0 right-0 z-10 h-6 w-6 rounded-md border-[var(--bg-panel)] shadow hover:scale-105 transition-transform"
+            />
+            <ColorSwatch
+              value={brushSettings.color}
+              onChange={(hex) => updateBrushSettings({ color: hex })}
               title="Primary / Brush Color — click to pick"
-              className="absolute top-0 left-0 w-6 h-6 rounded-md border-2 border-[var(--accent)] shadow cursor-pointer overflow-hidden z-20 hover:scale-105 transition-transform"
-              style={{ backgroundColor: brushSettings.color }}
-            >
-              <input
-                type="color"
-                value={brushSettings.color}
-                onChange={(e) => updateBrushSettings({ color: e.target.value })}
-                className="opacity-0 w-full h-full cursor-pointer"
-              />
-            </label>
+              label="Primary color"
+              className="absolute top-0 left-0 z-20 h-6 w-6 rounded-md border-[var(--accent)] shadow hover:scale-105 transition-transform"
+            />
           </div>
 
           <div className="flex items-center gap-1 text-[var(--text-faint)]">

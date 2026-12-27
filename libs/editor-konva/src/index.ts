@@ -31,3 +31,6 @@ export type { ShapePrimitiveProps } from './shapePrimitive';
 
 export { exportDocumentToDataUrl, downloadDataUrl } from './exportDocument';
 export type { CanvasExportOptions } from './exportDocument';
+
+export { captureDocumentCanvas, captureNodeCanvas } from './captureDocument';
+export type { DocumentCaptureOptions } from './captureDocument';

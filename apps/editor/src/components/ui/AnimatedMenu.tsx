@@ -55,6 +55,8 @@ export const AnimatedMenu: React.FC<AnimatedMenuProps> = ({
         // Allow trigger buttons that live as siblings — close only on outside chrome
         const root = el.parentElement;
         if (root && e.target instanceof Node && root.contains(e.target)) return;
+        // Portaled pickers/popovers sit outside the flyout DOM.
+        if (e.target instanceof Element && e.target.closest('[data-slot="popover-content"]')) return;
         onClose();
       }
     };

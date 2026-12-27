@@ -32,6 +32,7 @@ import { CLEANUP_MODES, type CleanupMode } from '../../utils/photoCleanup';
 import { IMAGE_ACCEPT, loadImageFiles } from '../../utils/loadImageFiles';
 import { PanelEmptyState } from './PanelEmptyState';
 import { ToneSection } from './ToneSection';
+import { ColorSwatch } from '../ui/color-swatch';
 
 const SliderRow: React.FC<{
   label: React.ReactNode;
@@ -165,16 +166,17 @@ export const AdjustmentsPanel: React.FC = () => {
                 />
                 <label className="flex items-center justify-between gap-2">
                   <span>Color</span>
-                  <input
-                    type="color"
+                  <ColorSwatch
                     value={stop.color}
-                    onChange={(e) => {
+                    onChange={(hex) => {
                       const next = gradientStops.map((s, i) =>
-                        i === idx ? { ...s, color: e.target.value } : s
+                        i === idx ? { ...s, color: hex } : s
                       );
                       patchAdj({ gradientMapStops: next });
                     }}
-                    className="h-7 w-12 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+                    label="Gradient stop color"
+                    side="left"
+                    className="h-7 w-12"
                   />
                 </label>
                 <button
@@ -214,11 +216,12 @@ export const AdjustmentsPanel: React.FC = () => {
           <div className="flex flex-col gap-2.5">
             <label className="flex items-center justify-between gap-2">
               <span>Filter color</span>
-              <input
-                type="color"
+              <ColorSwatch
                 value={adjustmentLayer.photoFilterColor ?? '#e8a54b'}
-                onChange={(e) => patchAdj({ photoFilterColor: e.target.value })}
-                className="h-7 w-12 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+                onChange={(hex) => patchAdj({ photoFilterColor: hex })}
+                label="Filter color"
+                side="left"
+                className="h-7 w-12"
               />
             </label>
             <SliderRow

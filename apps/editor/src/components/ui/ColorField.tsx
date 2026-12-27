@@ -1,4 +1,6 @@
 import React from 'react';
+import { ColorSwatch } from './color-swatch';
+import { isHexColor, normalizeHex } from '../../lib/color';
 
 const PRESETS = [
   '#d4923a',
@@ -31,7 +33,6 @@ export const ColorField: React.FC<ColorFieldProps> = ({
   size = 'md',
 }) => {
   const swatch = size === 'sm' ? 'w-6 h-6' : 'w-8 h-8';
-
   const compact = size === 'sm';
 
   return (
@@ -39,18 +40,13 @@ export const ColorField: React.FC<ColorFieldProps> = ({
       {label && (
         <span className="text-[var(--text-faint)] shrink-0 text-[10px]">{label}</span>
       )}
-      <label
-        className={`relative ${swatch} rounded-[var(--radius-sm)] border-2 border-[var(--border-strong)] shadow-inner cursor-pointer overflow-hidden shrink-0 ring-offset-1 hover:ring-1 hover:ring-[var(--accent)]`}
-        style={{ backgroundColor: value }}
-        title={label ? `${label}: ${value}` : 'Pick color'}
-      >
-        <input
-          type="color"
-          value={normalizeHex(value)}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-        />
-      </label>
+      <ColorSwatch
+        value={value}
+        onChange={onChange}
+        label={label}
+        className={swatch}
+        swatches={PRESETS}
+      />
       <input
         type="text"
         value={value}
@@ -59,6 +55,9 @@ export const ColorField: React.FC<ColorFieldProps> = ({
           if (/^#?[0-9a-fA-F]{0,8}$/.test(next)) {
             onChange(next.startsWith('#') ? next : `#${next}`);
           }
+        }}
+        onBlur={() => {
+          if (isHexColor(value)) onChange(normalizeHex(value));
         }}
         spellCheck={false}
         aria-label={label ? `${label} hex` : 'Color hex'}
@@ -85,12 +84,3 @@ export const ColorField: React.FC<ColorFieldProps> = ({
     </div>
   );
 };
-
-function normalizeHex(value: string): string {
-  const h = value.startsWith('#') ? value : `#${value}`;
-  if (/^#[0-9a-fA-F]{6}$/.test(h)) return h;
-  if (/^#[0-9a-fA-F]{3}$/.test(h)) {
-    return `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}`;
-  }
-  return '#d4923a';
-}
