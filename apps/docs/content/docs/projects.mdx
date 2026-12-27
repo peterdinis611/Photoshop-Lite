@@ -1,0 +1,20 @@
+---
+title: Projects
+description: Save a .pslite file locally, or store a workspace copy on the API.
+---
+
+## Local `.pslite`
+
+`⌘S` saves the document as a `.pslite` archive: layers, masks, and canvas size. Open it later from File. This path does not need the API.
+
+## Cloud
+
+`⌘⇧S` **Save to Cloud** uploads the project to the Nest API. **Open from Cloud** lists projects for this browser's workspace.
+
+The editor sends `X-Workspace-Id` on API calls. Person A never overwrites person B. Lists and details are cached; writes are atomic on disk.
+
+On a laptop, files live under `DATA_DIR` (default `apps/api/data/workspaces/{id}`). On Vercel they live in `/tmp` and disappear when the instance recycles. Local `.pslite` save still works.
+
+## Quotas
+
+Each workspace has project and asset caps (`WORKSPACE_MAX_*`). Huge JSON saves can hit the host body limit — 4.5 MB on Vercel by default.

@@ -1,0 +1,44 @@
+---
+title: API
+description: Nest endpoints the editor uses for health, projects, stock, and Neural Lab.
+---
+
+The Nest app listens on port `3001` and mounts every route under `/api`. The editor proxies `/api` to that origin in development. Production uses the same path on the Vercel API service.
+
+Send `X-Workspace-Id` on project, asset, and AI calls so cache keys and disk paths stay isolated.
+
+## Health and catalog
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Liveness, Redis status when configured |
+| `GET` | `/api/fonts` | Font catalog |
+| `GET` | `/api/stock/search` | Stock photo search |
+| `GET` | `/api/stock/fetch` | Proxy a stock image |
+| `GET` | `/api/catalog` | Texture / sticker catalog |
+| `GET` | `/api/palette/harmony` | Palette harmony |
+| `GET` | `/api/geo/reverse` | Reverse geocode |
+
+## Projects and assets
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` `POST` | `/api/projects` | List or create |
+| `GET` `PUT` `DELETE` | `/api/projects/:id` | Read, update, delete |
+| `GET` | `/api/projects/:id/versions` | Version history |
+| `POST` | `/api/projects/:id/versions/:versionId/restore` | Restore a version |
+| `GET` | `/api/assets` | List assets |
+| `POST` | `/api/assets/upload` | Upload |
+| `GET` `DELETE` | `/api/assets/:id` | Read or delete |
+
+## Neural Lab
+
+All AI routes are `POST` and throttled on the AI bucket.
+
+`/api/ai/remove-bg`, `upscale`, `prediction-status`, `cleanup`, `revive`, `face-restore`, `inpaint`, `object-remove`, `outpaint`, `style`, `relight`, `segment`, `caption`, `colorize`, `uncrop`, `reimagine`.
+
+## Guards
+
+Throttling keys off `X-Workspace-Id`, else IP. Tune `THROTTLE_*` in `.env`. Redis (`REDIS_URL`) shares cache and limits across processes; without it the API uses memory.
+
+CORS allows the editor origin and Vercel preview URLs. Client API keys are optional overrides; server env keys are preferred.

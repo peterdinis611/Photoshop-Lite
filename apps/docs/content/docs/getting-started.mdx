@@ -1,0 +1,49 @@
+---
+title: Getting started
+description: Run PhotoshopLite locally and open your first document.
+---
+
+## Requirements
+
+- [Bun](https://bun.sh) 1.4 or newer
+- Optional: Docker, if you want Redis for shared cache and rate limits
+
+## Install and run
+
+From the repo root:
+
+```bash
+bun install
+./scripts/dev.sh
+# or: bun run dev:all
+```
+
+That script creates `.env` from `.env.example` when needed, starts Redis when Docker is available, then launches the editor, API, and docs.
+
+| Surface | URL |
+| --- | --- |
+| Editor | [http://localhost:4200](http://localhost:4200) |
+| Docs | [http://localhost:4200/docs](http://localhost:4200/docs) or [http://localhost:4301/docs](http://localhost:4301/docs) |
+| API health | [http://localhost:3001/api/health](http://localhost:3001/api/health) |
+
+`bun run dev` starts editor, API, and docs through Turbo. Use `bun run dev:editor`, `bun run dev:api`, or `bun run dev:docs` for a single app.
+
+## First document
+
+1. Open the landing page and choose **Open editor**.
+2. Create a canvas (`⌘N`) or place an image (`⌘O`).
+3. Pick a tool from the left rail. Options for the active tool sit in the bar under the menus.
+4. Save locally with `⌘S` (`.pslite`) or export with `⌘E`.
+
+Cloud Lab needs `REPLICATE_API_TOKEN` or another provider key in `.env`. Local recipes work without keys.
+
+## Useful scripts
+
+| Script | What it does |
+| --- | --- |
+| `bun run dev` | Editor `:4200`, API `:3001`, docs `:4301` |
+| `bun run build` | Build every package |
+| `bun run build:editor` | Editor only |
+| `bun run build:docs` | Docs only |
+| `bun run test` | Turbo test |
+| `bun run redis:up` / `redis:down` | Start or stop Redis |

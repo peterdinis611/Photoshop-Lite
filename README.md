@@ -26,10 +26,10 @@ Browser darkroom editor — layers, retouch tools, local Neural Lab, and optiona
 
 ## Deploy on Vercel
 
-The repo is a Vercel Services project: the Vite editor and the Nest API ship together.
+The repo is a Vercel Services project: the Vite editor, the Fumadocs site, and the Nest API ship together.
 
 1. Import the Git repo in Vercel (Root Directory stays `.`).
-2. Framework comes from [`vercel.json`](vercel.json): `/api/*` → Nest, everything else → editor SPA. Install uses Bun’s hoisted linker and copies API packages into `apps/api/node_modules` so the function can boot.
+2. Framework comes from [`vercel.json`](vercel.json): `/api/*` → Nest, `/docs` → docs, everything else → editor SPA. Install uses Bun’s hoisted linker and copies API packages into `apps/api/node_modules` so the function can boot.
 3. Set secrets in the Vercel project: `REPLICATE_API_TOKEN` and any stock/AI keys you use.
 4. Optional: `REDIS_URL` (Upstash) so cache and rate limits survive across function instances.
 5. Optional: `VITE_SITE_URL=https://your-domain` so canonical / Open Graph URLs match production.
@@ -59,10 +59,11 @@ bun install   # or npm install
 
 | Script | What it does |
 | --- | --- |
-| `./scripts/dev.sh` / `bun run dev:all` | `.env`, Redis (Docker), then editor + API |
-| `bun run dev` | Turbo: Vite editor (`4200`) + Nest API (`3001`) |
+| `./scripts/dev.sh` / `bun run dev:all` | `.env`, Redis (Docker), then editor + API + docs |
+| `bun run dev` | Turbo: Vite editor (`4200`) + Nest API (`3001`) + docs (`4301`, also `/docs` on the editor origin) |
 | `bun run dev:editor` | Editor only |
 | `bun run dev:api` | API only |
+| `bun run dev:docs` | Docs only |
 | `bun run redis:up` / `redis:down` | Start / stop Redis container |
 | `bun run build` | Turbo build all packages |
 | `bun run test` | Turbo test all packages |
@@ -116,6 +117,7 @@ bun run dev:api
 
 ```
 apps/editor            React editor (react-konva + Zustand)
+apps/docs              Fumadocs site at /docs
 apps/api               NestJS AI proxy + local projects/assets
 apps/editor-e2e        Cypress
 libs/ai                Replicate / remove.bg engine

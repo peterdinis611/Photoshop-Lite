@@ -20,6 +20,7 @@ Monorepo: Turborepo + Bun. Editor is React + Konva; API is Nest.
 | Shared logging | `libs/logger/` — `@photoshop-lite/logger` |
 | AI HTTP client | `libs/editor-ai-client/` |
 | API (stock, AI, projects) | `apps/api/src/` |
+| Product docs (Fumadocs) | `apps/docs/` — pages in `content/docs`, served at `/docs` |
 
 ## Adding a canvas tool
 
@@ -40,8 +41,9 @@ Prefer `libs/editor-core` for pure image ops. `apps/editor/src/utils/photo*` are
 ## Commands
 
 ```bash
-bun run dev            # editor :4200 + api :3001
+bun run dev            # editor :4200 + api :3001 + docs :4301
 bun run build:editor
+bun run build:docs
 bun run test:core
 bun run test:konva
 bun run test:editor

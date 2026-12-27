@@ -4,6 +4,9 @@
 dist
 tmp
 out-tsc
+apps/docs/build
+apps/docs/.react-router
+apps/docs/.source
 
 # dependencies
 node_modules

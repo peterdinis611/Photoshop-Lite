@@ -1,0 +1,36 @@
+---
+title: Neural Lab
+description: Local recipes first, cloud jobs when a provider key is available.
+---
+
+Neural Lab sits in the right panel. **Local** recipes run in the browser. **Cloud** jobs post to `/api/ai/*` and need a provider key on the server or in Lab → Keys.
+
+![Neural Lab](/docs/screenshots/neural-lab.png)
+
+## Local
+
+| Recipe | What it does |
+| --- | --- |
+| Photo Revive | Recover contrast and color on faded plates |
+| Cleanup | Denoise, speckles, and soft edge restore |
+| Relight | Change the key light on a subject |
+| Portrait | Skin and face polish |
+| Clarity / Dehaze | Midtone snap for haze and flat phone shots |
+| Color Match | Match the selected layer to a reference look |
+| Cutout | WASM background removal |
+| Upscale | Client-side enlarge |
+| Caption / Segment | Offline caption, or segment to a mask |
+
+Outpaint can expand the canvas locally (edge fill) or send a border mask to the cloud.
+
+First-run caption and segment cache model weights in the browser.
+
+## Cloud
+
+Cloud actions include face restore, inpaint, object remove, style (Film, Sketch, Anime, Watercolor, Noir), colorize, uncrop, reimagine, and generative outpaint. The API prefers `REPLICATE_API_TOKEN`, then Hugging Face and the optional fallbacks listed in `.env.example`.
+
+If the API is offline, Lab says so. Local recipes keep working.
+
+## Keys
+
+Server env keys are preferred. A client key in Settings or Lab → Keys is an optional override and stays in the browser. Never commit real tokens.

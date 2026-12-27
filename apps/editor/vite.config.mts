@@ -86,6 +86,11 @@ export default defineConfig(() => {
           target: 'http://localhost:3001',
           changeOrigin: true,
         },
+        '/docs': {
+          target: 'http://localhost:4301',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     preview: {

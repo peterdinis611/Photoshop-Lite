@@ -317,6 +317,14 @@ export const LandingPage: React.FC = () => {
                 <span>Open editor</span>
                 <ArrowUpRightIcon size={18} strokeWidth={2.4} />
               </LandingCtaLink>
+              <a
+                href="/docs"
+                className="landing__docs font-mono-ui"
+                data-cta="hero_docs"
+                onClick={() => trackCta('hero_docs')}
+              >
+                Docs
+              </a>
               <label className="landing__dial font-mono-ui">
                 <span>EXP {Math.round(exposure * 100)}</span>
                 <input
@@ -569,6 +577,14 @@ export const LandingPage: React.FC = () => {
             <span>Open editor</span>
             <ArrowUpRightIcon size={18} strokeWidth={2.4} />
           </LandingCtaLink>
+          <a
+            href="/docs"
+            className="landing__docs font-mono-ui"
+            data-cta="outro_docs"
+            onClick={() => trackCta('outro_docs')}
+          >
+            Docs
+          </a>
           <span className="landing__legal font-mono-ui">PhotoshopLite · local-first</span>
         </div>
       </section>

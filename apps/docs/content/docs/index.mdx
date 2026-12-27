@@ -1,0 +1,30 @@
+---
+title: Overview
+description: Browser darkroom editor with layers, retouch tools, Neural Lab, and optional cloud AI.
+---
+
+PhotoshopLite is a local-first photo editor that runs in the browser. Open a plate, stack layers, retouch under safelight, then export or save a `.pslite` project. Neural Lab runs on-device first; cloud jobs go through the Nest API when you want more firepower.
+
+![Editor workspace](/docs/screenshots/editor-workspace.png)
+
+<Cards>
+  <Card title="Getting started" href="/docs/getting-started" description="Install, run the monorepo, open the editor." />
+  <Card title="Workspace" href="/docs/workspace" description="Canvas, panels, menus, and the darkroom layout." />
+  <Card title="Tools" href="/docs/tools" description="Select, paint, retouch, and measure." />
+  <Card title="Neural Lab" href="/docs/neural-lab" description="Local Revive, Cutout, Clarity, and cloud jobs." />
+  <Card title="Export" href="/docs/export" description="PNG, JPEG, WEBP, AVIF, SVG, TIFF, and PDF." />
+  <Card title="Deploy" href="/docs/deploy" description="Vercel Services: editor, docs, and API." />
+</Cards>
+
+## What stays in the browser
+
+- Canvas compositing, brushes, selections, and export
+- Local Lab recipes: Photo Revive, Cleanup, Relight, Portrait, Clarity, Color Match
+- WASM cutout, client upscale, offline caption and segment
+- `.pslite` save and open
+
+## What uses the API
+
+Cloud Lab, stock search, fonts catalog, and **Save to Cloud** / **Open from Cloud** talk to the Nest server at `/api`. Each browser sends `X-Workspace-Id` so one visitor cannot overwrite another.
+
+Without provider keys, Cloud Lab fails. Local Revive, Cutout, export, and `.pslite` save still work.

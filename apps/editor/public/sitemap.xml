@@ -15,4 +15,12 @@
       <image:caption>Browser darkroom photo editor with layers and Neural Lab</image:caption>
     </image:image>
   </url>
+  <url>
+    <loc>https://photoshoplite.app/docs</loc>
+    <lastmod>2026-12-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://photoshoplite.app/docs" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://photoshoplite.app/docs" />
+  </url>
 </urlset>

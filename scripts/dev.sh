@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PhotoshopLite — start Redis (optional) + API + editor in one go.
+# PhotoshopLite — start Redis (optional) + API + editor + docs in one go.
 #
 # Usage:
 #   ./scripts/dev.sh              # redis + bun run dev
@@ -34,7 +34,7 @@ for arg in "$@"; do
     --stop)       STOP_ONLY=1 ;;
     -h|--help)
       cat <<'EOF'
-PhotoshopLite — start Redis (optional) + API + editor
+PhotoshopLite — start Redis (optional) + API + editor + docs
 
   ./scripts/dev.sh              redis + bun run dev
   ./scripts/dev.sh --no-redis   skip docker redis
@@ -148,9 +148,9 @@ ensure_deps() {
 print_banner() {
   cat <<EOF
 
-${GRN}PhotoshopLite${NC}  editor :4200 · api :3001 · redis :6379 (optional)
+${GRN}PhotoshopLite${NC}  editor :4200 · api :3001 · docs :4301 · redis :6379 (optional)
 
-  Ctrl+C stops editor + API. Redis keeps running (./scripts/dev.sh --stop).
+  Ctrl+C stops editor + API + docs. Redis keeps running (./scripts/dev.sh --stop).
 
 EOF
 }
@@ -171,5 +171,5 @@ else
 fi
 
 print_banner
-log "Starting editor + API (turbo)…"
+log "Starting editor + API + docs (turbo)…"
 exec bun run dev

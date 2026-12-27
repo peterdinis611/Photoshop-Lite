@@ -1,0 +1,18 @@
+{
+  "title": "PhotoshopLite",
+  "pages": [
+    "index",
+    "getting-started",
+    "---Editor---",
+    "workspace",
+    "tools",
+    "layers",
+    "neural-lab",
+    "export",
+    "projects",
+    "shortcuts",
+    "---Platform---",
+    "api",
+    "deploy"
+  ]
+}

@@ -6,6 +6,7 @@ Disallow: /assets/ort-
 Disallow: /*.wasm$
 # App shell — thin SPA route; keep crawl budget on the landing page
 Disallow: /editor
+Allow: /docs
 
 User-agent: GPTBot
 Allow: /

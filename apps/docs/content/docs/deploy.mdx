@@ -1,0 +1,42 @@
+---
+title: Deploy
+description: Ship the editor, docs, and Nest API together as Vercel Services.
+---
+
+The repo is a Vercel Services project. One deployment builds three services:
+
+| Path | Service |
+| --- | --- |
+| `/docs` and `/docs/*` | Docs (this site) |
+| `/api` and `/api/*` | Nest API |
+| Everything else | Editor SPA |
+
+## Steps
+
+1. Import the Git repo in Vercel. Root Directory stays `.`.
+2. Framework routing comes from [`vercel.json`](https://github.com/peterdinis611/Photoshop-Lite/blob/main/vercel.json).
+3. Set `REPLICATE_API_TOKEN` and any stock or AI keys you use.
+4. Optional: `REDIS_URL` (Upstash) so cache and rate limits survive across function instances.
+5. Optional: `VITE_SITE_URL=https://your-domain` so canonical and Open Graph URLs match production.
+
+```bash
+npx vercel
+npx vercel --prod
+```
+
+## Limits
+
+- Cloud projects and assets on Vercel live in `/tmp` and vanish when the instance recycles.
+- Function request bodies are 4.5 MB by default (20 MiB opt-in on Pro).
+- Without provider keys, Cloud Lab fails. Local Revive, Cutout, and export keep working.
+
+Docs pages are prerendered HTML. Search indexes live at `/docs/api/search` so they never collide with the Nest `/api` prefix.
+
+## Local preview of a production docs build
+
+```bash
+bun run build:docs
+cd apps/docs && bun run preview
+```
+
+Preview listens on `:4302` and serves `/docs`.

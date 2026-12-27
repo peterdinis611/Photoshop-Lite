@@ -1,0 +1,27 @@
+---
+title: Export
+description: Write the composited canvas as a raster, vector, or document file.
+---
+
+Open Export with `⌘E` or **File → Export**.
+
+![Export modal](/docs/screenshots/export-modal.png)
+
+## Formats
+
+The browser always offers PNG, JPEG, and WEBP. AVIF appears when the canvas can encode it. SVG, TIFF, and PDF are document writers.
+
+JPEG, WEBP, and AVIF expose quality. PNG, SVG, TIFF, and PDF can keep a transparent background.
+
+## Scale and presets
+
+Scale multiplies the canvas. Presets:
+
+| Preset | Hint |
+| --- | --- |
+| Web | PNG · 1× · transparent |
+| Instagram Story | JPEG 90% · long edge → 1920 px |
+| Print-ish | PNG · 2× |
+| Email | JPEG 75% · 0.5× |
+
+Export writes the current composite. Hidden layers stay out of the file. Save a `.pslite` project if you still need the stack.

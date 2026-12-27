@@ -10,14 +10,16 @@
     "libs/shared/*"
   ],
   "scripts": {
-    "dev": "turbo run dev --filter=@photoshop-lite/editor --filter=@photoshop-lite/api",
+    "dev": "turbo run dev --filter=@photoshop-lite/editor --filter=@photoshop-lite/api --filter=@photoshop-lite/docs",
     "dev:all": "bash scripts/dev.sh",
     "dev:editor": "turbo run dev --filter=@photoshop-lite/editor",
     "dev:api": "turbo run dev --filter=@photoshop-lite/api",
+    "dev:docs": "turbo run dev --filter=@photoshop-lite/docs",
     "redis:up": "docker compose up -d redis",
     "redis:down": "bash scripts/dev.sh --stop",
     "build": "turbo run build",
     "build:editor": "turbo run build --filter=@photoshop-lite/editor",
+    "build:docs": "turbo run build --filter=@photoshop-lite/docs",
     "test": "turbo run test",
     "test:editor": "turbo run test --filter=@photoshop-lite/editor",
     "test:core": "turbo run test --filter=@photoshop-lite/editor-core",

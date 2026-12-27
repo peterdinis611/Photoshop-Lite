@@ -3741,6 +3741,28 @@ input[type='range'] {
   color: #1a1208;
 }
 
+.landing__docs {
+  color: var(--accent-hot);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: none;
+  font-size: 0.72rem;
+  border-bottom: 1px solid transparent;
+  padding-bottom: 0.15rem;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.landing__docs:hover,
+.landing__docs:focus-visible {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+.landing__docs:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 4px;
+}
+
 /* ── 3D plate stack + orbit tools ── */
 .landing__viewport {
   position: relative;
