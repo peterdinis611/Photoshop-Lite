@@ -13,17 +13,13 @@ import type { Request } from 'express';
 @Injectable()
 export class WorkspaceThrottlerGuard extends ThrottlerGuard {
   protected override async getTracker(req: Request): Promise<string> {
-    const forwarded = req.headers['x-forwarded-for'];
-    const forwardedIp = Array.isArray(forwarded)
-      ? forwarded[0]
-      : typeof forwarded === 'string'
-        ? forwarded.split(',')[0]?.trim()
-        : '';
-    const ip =
-      forwardedIp ||
-      (typeof req.ip === 'string' && req.ip) ||
-      req.socket?.remoteAddress ||
-      'unknown';
+    // Never key off a raw X-Forwarded-For header — clients can rotate it and
+    // mint a fresh bucket. On Vercel, trust proxy makes req.ip the real client.
+    // Locally, prefer the socket so a forged header cannot bypass the limit.
+    const socketIp = req.socket?.remoteAddress;
+    const ip = process.env.VERCEL
+      ? (typeof req.ip === 'string' && req.ip) || socketIp || 'unknown'
+      : socketIp || (typeof req.ip === 'string' && req.ip) || 'unknown';
     return `ip:${ip}`;
   }
 }

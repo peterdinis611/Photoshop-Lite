@@ -10,6 +10,13 @@ import {
   assertAllowedImageProxyUrl,
   safeFetchImageBinary,
 } from '../common/safe-fetch';
+import {
+  acquireUpstream,
+  noteUpstreamResponse,
+  throwUpstreamHttpLimit,
+  UpstreamLimitedError,
+  type UpstreamName,
+} from '../common/upstream-guard';
 
 const STOCK_TTL_MS = 1000 * 60 * 30; // 30m
 const STOCK_FETCH_TTL_MS = 1000 * 60 * 60; // 1h
@@ -22,7 +29,7 @@ export class StockService {
   constructor(private readonly cache: CacheService) {}
 
   async search(query: string, page = 1): Promise<StockSearchResponseDto> {
-    const q = query.trim() || 'nature';
+    const q = (query.trim() || 'nature').slice(0, 80);
     const pageSafe = Math.max(1, Math.min(10, page));
     const providers: StockProvider[] = ['unsplash', 'pexels', 'openverse', 'pixabay'];
     const sources: StockSearchResponseDto['sources'] = {};
@@ -65,8 +72,17 @@ export class StockService {
     return this.cache.wrap(
       cacheKey,
       async () => {
+        try {
+          acquireUpstream('media');
+        } catch (err) {
+          if (err instanceof UpstreamLimitedError) {
+            throwUpstreamHttpLimit('media', err.retryAfter);
+          }
+          throw err;
+        }
         const { buffer, contentType } = await safeFetchImageBinary(parsed.toString(), {
           maxBytes: FETCH_MAX_BYTES,
+          upstream: 'media',
         });
         return { buffer, contentType };
       },
@@ -110,7 +126,7 @@ export class StockService {
     url.searchParams.set('per_page', '12');
     url.searchParams.set('orientation', 'landscape');
 
-    const res = await fetch(url, {
+    const res = await this.gatedFetch('unsplash', url, {
       headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' },
     });
     if (!res.ok) throw new Error(`Unsplash HTTP ${res.status}`);
@@ -151,7 +167,7 @@ export class StockService {
     url.searchParams.set('page', String(page));
     url.searchParams.set('per_page', '12');
 
-    const res = await fetch(url, { headers: { Authorization: key } });
+    const res = await this.gatedFetch('pexels', url, { headers: { Authorization: key } });
     if (!res.ok) throw new Error(`Pexels HTTP ${res.status}`);
     const data = (await res.json()) as {
       photos?: Array<{
@@ -193,7 +209,7 @@ export class StockService {
     url.searchParams.set('image_type', 'photo');
     url.searchParams.set('safesearch', 'true');
 
-    const res = await fetch(url);
+    const res = await this.gatedFetch('pixabay', url);
     if (!res.ok) throw new Error(`Pixabay HTTP ${res.status}`);
     const data = (await res.json()) as {
       hits?: Array<{
@@ -225,6 +241,13 @@ export class StockService {
     }));
   }
 
+  private async gatedFetch(provider: UpstreamName, url: URL | string, init?: RequestInit): Promise<Response> {
+    acquireUpstream(provider);
+    const res = await fetch(url, init);
+    noteUpstreamResponse(provider, res);
+    return res;
+  }
+
   private async searchOpenverse(q: string, page: number): Promise<StockPhotoItem[]> {
     const url = new URL('https://api.openverse.org/v1/images/');
     url.searchParams.set('q', q);
@@ -233,7 +256,7 @@ export class StockService {
     url.searchParams.set('license_type', 'commercial');
     url.searchParams.set('filter_dead', 'true');
 
-    const res = await fetch(url, {
+    const res = await this.gatedFetch('openverse', url, {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) throw new Error(`Openverse HTTP ${res.status}`);

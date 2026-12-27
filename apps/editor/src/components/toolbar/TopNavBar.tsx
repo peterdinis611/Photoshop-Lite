@@ -108,10 +108,12 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
   const psdInputRef = useRef<HTMLInputElement>(null);
   const smartObjectInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const skipTitleCommitRef = useRef(false);
+  const titleFocusedRef = useRef(false);
   const barRef = useRef<HTMLElement>(null);
   const [activeMenu, setActiveMenu] = useState<MenuId>(null);
   const [cloudProjects, setCloudProjects] = useState<ProjectSummaryDto[]>([]);
-  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleFocused, setTitleFocused] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
   const placeImageRequestId = useEditorStore((s) => s.placeImageRequestId);
 
@@ -150,19 +152,47 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
   const resolvedTitle = resolvePlateTitle(projectTitle);
   const isUnnamed = isUnnamedPlate(projectTitle);
 
-  const beginRename = () => {
+  useEffect(() => {
+    if (titleFocusedRef.current) return;
     setTitleDraft(plateRenameDraft(projectTitle));
-    setEditingTitle(true);
-    window.setTimeout(() => titleInputRef.current?.select(), 0);
+  }, [projectTitle]);
+
+  const beginRename = () => {
+    skipTitleCommitRef.current = false;
+    titleFocusedRef.current = true;
+    setTitleDraft(plateRenameDraft(projectTitle));
+    setTitleFocused(true);
+    window.setTimeout(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }, 0);
   };
 
   const commitRename = () => {
+    if (skipTitleCommitRef.current) {
+      skipTitleCommitRef.current = false;
+      titleFocusedRef.current = false;
+      setTitleFocused(false);
+      setTitleDraft(plateRenameDraft(projectTitle));
+      return;
+    }
     const next = commitPlateTitle(titleDraft);
-    setProjectTitle(next);
-    setEditingTitle(false);
-    if (next !== resolvedTitle) {
+    const current = resolvePlateTitle(useEditorStore.getState().projectTitle);
+    titleFocusedRef.current = false;
+    setTitleFocused(false);
+    setTitleDraft(plateRenameDraft(next));
+    if (next !== current) {
+      setProjectTitle(next);
       notify.success('Plate renamed', next);
     }
+  };
+
+  const cancelRename = () => {
+    skipTitleCommitRef.current = true;
+    titleFocusedRef.current = false;
+    setTitleFocused(false);
+    setTitleDraft(plateRenameDraft(projectTitle));
+    titleInputRef.current?.blur();
   };
 
   useEffect(() => {
@@ -491,51 +521,58 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
         >
           Ps
         </Link>
-        <span className="hidden lg:inline font-display font-bold text-[13px] text-[var(--text-primary)] tracking-tight leading-none">
+        <span className="hidden min-[1400px]:inline font-display font-bold text-[13px] text-[var(--text-primary)] tracking-tight leading-none">
           Photoshop<span className="text-[var(--accent-hot)]">Lite</span>
         </span>
       </div>
 
       <div className="nav-sep" aria-hidden />
 
-      {/* Document name */}
-      {editingTitle ? (
+      {/* Document name — always a real field so the plate can be named in place */}
+      <label
+        className="doc-plate"
+        data-unnamed={isUnnamed && !titleFocused ? 'true' : 'false'}
+        data-editing={titleFocused ? 'true' : 'false'}
+        title="Name this plate"
+      >
+        <span className="doc-plate__kicker">Name</span>
         <input
           ref={titleInputRef}
           data-tour="tour-project-title"
           value={titleDraft}
           placeholder="Name this plate…"
+          onFocus={() => {
+            titleFocusedRef.current = true;
+            setTitleFocused(true);
+            setTitleDraft(plateRenameDraft(projectTitle));
+            window.setTimeout(() => titleInputRef.current?.select(), 0);
+          }}
           onChange={(e) => setTitleDraft(e.target.value)}
           onBlur={commitRename}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') commitRename();
-            if (e.key === 'Escape') setEditingTitle(false);
+            e.stopPropagation();
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitRename();
+              titleInputRef.current?.blur();
+            }
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelRename();
+            }
           }}
           className="doc-plate-input"
-          aria-label="Plate name"
-          maxLength={80}
-        />
-      ) : (
-        <button
-          type="button"
-          data-tour="tour-project-title"
-          data-unnamed={isUnnamed ? 'true' : 'false'}
-          title="Click to rename"
           aria-label={
             isUnnamed
-              ? 'Name this plate — currently untitled'
-              : `Rename plate, current name ${resolvedTitle}`
+              ? 'Plate name — currently untitled'
+              : `Plate name, current name ${resolvedTitle}`
           }
-          onClick={beginRename}
-          className="doc-plate-btn"
-        >
-          <span className="doc-plate-btn__tag">Plate</span>
-          <span className="doc-plate-btn__name">
-            {isUnnamed ? 'Name this plate…' : resolvedTitle}
-          </span>
-          <Pencil size={11} strokeWidth={2} animated={false} className="doc-plate-btn__pen" aria-hidden />
-        </button>
-      )}
+          maxLength={80}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <Pencil size={11} strokeWidth={2} animated={false} className="doc-plate__pen" aria-hidden />
+      </label>
 
       <div className="nav-sep" aria-hidden />
 
@@ -560,7 +597,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
 
       {/* Action dock — History · Zoom · Lab · Export */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="dock-rail hidden sm:flex" role="toolbar" aria-label="History">
+        <div className="dock-rail hidden xl:flex" role="toolbar" aria-label="History">
           <button
             type="button"
             disabled={past.length === 0}
@@ -583,7 +620,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
           </button>
         </div>
 
-        <div className="dock-rail hidden sm:flex" role="toolbar" aria-label="Zoom">
+        <div className="dock-rail hidden 2xl:flex" role="toolbar" aria-label="Zoom">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.1, z / 1.2))}
@@ -632,17 +669,17 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
             className="dock-btn"
           >
             <FolderOpen size={13} aria-hidden />
-            <span className="hidden lg:inline">Place</span>
+            <span className="hidden min-[1680px]:inline">Place</span>
           </button>
           <button
             type="button"
             onClick={() => handleLoadSample('sample-portrait')}
             title="Load demo photo"
             aria-label="Load demo photo"
-            className="dock-btn hidden md:inline-flex"
+            className="dock-btn hidden lg:inline-flex"
           >
             <ImageIcon size={13} aria-hidden />
-            <span className="hidden lg:inline">Demo</span>
+            <span className="hidden min-[1680px]:inline">Demo</span>
           </button>
 
           <div className="dock-split" aria-hidden />
@@ -657,7 +694,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
               className="dock-btn dock-btn-ai"
             >
               <SunMedium size={13} aria-hidden />
-              <span className="hidden md:inline">Revive</span>
+              <span className="hidden min-[1680px]:inline">Revive</span>
             </button>
             <button
               type="button"
@@ -709,7 +746,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
               className="dock-btn dock-btn-cool"
             >
               <Eraser size={13} aria-hidden />
-              <span className="hidden md:inline">Clean</span>
+              <span className="hidden min-[1680px]:inline">Clean</span>
             </button>
             <button
               type="button"
@@ -765,7 +802,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ onFitToScreen }) => {
             className="dock-btn dock-btn-cutout"
           >
             <Scissors size={13} aria-hidden />
-            <span className="hidden lg:inline">Cutout</span>
+            <span className="hidden min-[1680px]:inline">Cutout</span>
           </button>
 
           <div className="dock-split hidden xl:block" aria-hidden />

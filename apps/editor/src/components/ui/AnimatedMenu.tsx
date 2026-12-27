@@ -79,7 +79,7 @@ export const AnimatedMenu: React.FC<AnimatedMenuProps> = ({
       onMouseLeave={closeOnLeave ? onClose : undefined}
     >
       <div className="menu-flyout-sheen" aria-hidden />
-      {children}
+      <div className="menu-flyout-body">{children}</div>
     </div>
   );
 };

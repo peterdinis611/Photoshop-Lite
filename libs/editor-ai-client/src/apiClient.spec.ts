@@ -95,6 +95,23 @@ describe('AiApiClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('does not retry when Retry-After is longer than the client backoff cap', async () => {
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 429,
+      headers: {
+        get: (name: string) => (name.toLowerCase() === 'retry-after' ? '60' : null),
+      },
+      json: async () => ({ error: 'slow down', details: { retryAfter: 60 } }),
+    });
+    await expect(client.listFonts()).rejects.toMatchObject({
+      code: 'RATE_LIMITED',
+      status: 429,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('throws RATE_LIMITED after exhausted 429 retry', async () => {
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     fetchMock.mockResolvedValue(

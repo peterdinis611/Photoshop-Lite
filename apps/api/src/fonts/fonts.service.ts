@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { GoogleFontItem, GoogleFontsResponseDto } from '@photoshop-lite/shared-types';
 import { FALLBACK_GOOGLE_FONTS } from './fallback-fonts';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import { acquireUpstream, noteUpstreamResponse } from '../common/upstream-guard';
 
 interface GoogleApiItem {
   family: string;
@@ -43,7 +44,9 @@ export class FontsService {
     if (key) {
       try {
         const url = `https://www.googleapis.com/webfonts/v1/webfonts?key=${encodeURIComponent(key)}&sort=popularity`;
+        acquireUpstream('googlefonts');
         const res = await fetch(url);
+        noteUpstreamResponse('googlefonts', res);
         if (!res.ok) {
           throw new Error(`Google Fonts API ${res.status}`);
         }

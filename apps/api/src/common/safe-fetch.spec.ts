@@ -6,6 +6,7 @@ import {
   isPrivateOrLocalHostname,
   safeFetchImageBinary,
 } from './safe-fetch';
+import { resetUpstreamGuards } from './upstream-guard';
 
 function mockResponse(init: {
   status?: number;
@@ -47,6 +48,7 @@ function mockResponse(init: {
 describe('safe-fetch', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetUpstreamGuards();
   });
 
   it('blocks private / localhost hosts', () => {

@@ -152,7 +152,13 @@ export class AiApiClient {
 
     if (response.status === 429) {
       const waitMs = readRetryAfterMs(response, payload);
-      if (!options._retried429) {
+      const retryAfterHeader = Number(response.headers?.get?.('Retry-After'));
+      const retryAfterMs = Number.isFinite(retryAfterHeader)
+        ? retryAfterHeader * 1000
+        : waitMs;
+      // One short retry only. A long Retry-After means the shared budget is
+      // exhausted — retrying would amplify load instead of backing off.
+      if (!options._retried429 && !options.background && retryAfterMs <= MAX_429_RETRY_MS) {
         await sleep(waitMs);
         return this.fetchRaw<T>(path, method, body, { ...options, _retried429: true });
       }

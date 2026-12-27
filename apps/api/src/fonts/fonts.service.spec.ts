@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FontsService } from './fonts.service';
 import { FALLBACK_GOOGLE_FONTS } from './fallback-fonts';
 import { CacheService } from '../cache/cache.service';
+import { resetUpstreamGuards } from '../common/upstream-guard';
 
 describe('FontsService', () => {
   const prevKey = process.env.GOOGLE_FONTS_API_KEY;
@@ -21,6 +22,7 @@ describe('FontsService', () => {
     await cache.onModuleDestroy();
     if (prevKey === undefined) delete process.env.GOOGLE_FONTS_API_KEY;
     else process.env.GOOGLE_FONTS_API_KEY = prevKey;
+    resetUpstreamGuards();
   });
 
   it('returns curated fallback catalog without API key', async () => {

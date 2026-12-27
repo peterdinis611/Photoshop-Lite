@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { GeocodeResponseDto } from '@photoshop-lite/shared-types';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import {
+  acquireUpstream,
+  noteUpstreamResponse,
+  waitForNominatimSlot,
+} from '../common/upstream-guard';
 
 const GEO_TTL_MS = 1000 * 60 * 60 * 24; // 24h
 
@@ -33,12 +38,23 @@ export class GeoService {
     url.searchParams.set('zoom', '14');
     url.searchParams.set('addressdetails', '0');
 
+    try {
+      acquireUpstream('nominatim');
+      await waitForNominatimSlot();
+    } catch (err) {
+      this.logger.warn(
+        `Nominatim skipped: ${err instanceof Error ? err.message : String(err)}`
+      );
+      return { label: null, latitude: lat, longitude: lon };
+    }
+
     const res = await fetch(url, {
       headers: {
         Accept: 'application/json',
         'User-Agent': 'PhotoshopLite/1.0 (local-first photo editor; contact: local)',
       },
     });
+    noteUpstreamResponse('nominatim', res);
     if (!res.ok) {
       this.logger.warn(`Nominatim HTTP ${res.status}`);
       return { label: null, latitude: lat, longitude: lon };

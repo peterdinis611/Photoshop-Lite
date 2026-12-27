@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PaletteHarmonyResponseDto } from '@photoshop-lite/shared-types';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import { acquireUpstream, noteUpstreamResponse } from '../common/upstream-guard';
 
 const TTL_MS = 1000 * 60 * 60; // 1h
 
@@ -34,6 +35,7 @@ export class PaletteService {
   private async fetchColormind(seed: string): Promise<PaletteHarmonyResponseDto | null> {
     try {
       const rgb = hexToRgb(seed) ?? [212, 146, 58];
+      acquireUpstream('colormind');
       const res = await fetch('http://colormind.io/api/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -42,6 +44,7 @@ export class PaletteService {
           input: [rgb, 'N', 'N', 'N', 'N'],
         }),
       });
+      noteUpstreamResponse('colormind', res);
       if (!res.ok) throw new Error(`Colormind HTTP ${res.status}`);
       const data = (await res.json()) as { result?: number[][] };
       const colors = (data.result ?? [])
@@ -65,9 +68,11 @@ export class PaletteService {
       const url =
         `https://www.thecolorapi.com/scheme?hex=${encodeURIComponent(hex)}` +
         `&mode=analogic&count=5`;
+      acquireUpstream('thecolorapi');
       const res = await fetch(url, {
         headers: { Accept: 'application/json', 'User-Agent': 'PhotoshopLite/1.0' },
       });
+      noteUpstreamResponse('thecolorapi', res);
       if (!res.ok) throw new Error(`TheColorAPI HTTP ${res.status}`);
       const data = (await res.json()) as {
         colors?: Array<{ hex?: { value?: string } }>;

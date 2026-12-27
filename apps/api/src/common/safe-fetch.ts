@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { isIP } from 'node:net';
+import { noteUpstreamResponse, type UpstreamName } from './upstream-guard';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const DEFAULT_MAX_BYTES = 12 * 1024 * 1024;
@@ -168,6 +169,8 @@ export type SafeFetchOptions = {
   assertUrl: (url: string) => URL;
   accept?: string;
   errorAs?: 'http' | 'throw';
+  /** When set, HTTP 429/503 opens the shared upstream circuit. */
+  upstream?: UpstreamName;
 };
 
 function fail(message: string, mode: 'http' | 'throw'): never {
@@ -224,6 +227,9 @@ export async function safeFetchBytes(
     }
 
     if (!res.ok) {
+      if (options.upstream) {
+        noteUpstreamResponse(options.upstream, res);
+      }
       fail(`Upstream HTTP ${res.status}`, errMode);
     }
 
@@ -252,6 +258,7 @@ export async function safeFetchImageBinary(
     ...options,
     assertUrl: options.assertUrl ?? assertAllowedImageProxyUrl,
     errorAs: 'http',
+    upstream: options.upstream ?? 'media',
   });
   if (!result.contentType.startsWith('image/')) {
     throw new BadRequestException(`Not an image (${result.contentType})`);

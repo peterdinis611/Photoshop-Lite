@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeoService } from './geo.service';
 import { CacheService } from '../cache/cache.service';
+import { resetUpstreamGuards } from '../common/upstream-guard';
 
 describe('GeoService', () => {
   let service: GeoService;
@@ -15,6 +16,7 @@ describe('GeoService', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetUpstreamGuards();
   });
 
   it('rejects invalid coordinates', async () => {

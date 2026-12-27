@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaletteService } from './palette.service';
 import { CacheService } from '../cache/cache.service';
+import { resetUpstreamGuards } from '../common/upstream-guard';
 
 describe('PaletteService', () => {
   let service: PaletteService;
@@ -14,6 +15,7 @@ describe('PaletteService', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetUpstreamGuards();
   });
 
   it('returns Colormind palette when upstream succeeds', async () => {

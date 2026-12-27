@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StockService } from './stock.service';
 import { CacheService } from '../cache/cache.service';
+import { resetUpstreamGuards } from '../common/upstream-guard';
 
 describe('StockService', () => {
   let service: StockService;
@@ -16,6 +17,7 @@ describe('StockService', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetUpstreamGuards();
   });
 
   it('allows catalog hosts for proxy', () => {

@@ -156,8 +156,9 @@ export const CacheKeys = {
   stockFetch: (url: string) => `stock:fetch:${url}`,
   catalog: (kind: string, q: string, page: number) =>
     `catalog:${kind}:v2:${q || '_'}:${page}`,
+  catalogTexturesRaw: () => 'catalog:textures:raw:v2',
   paletteHarmony: (seed: string) => `palette:harmony:v2:${seed}`,
   geoReverse: (lat: number, lon: number) =>
-    `geo:rev:${lat.toFixed(5)},${lon.toFixed(5)}`,
+    `geo:rev:${lat.toFixed(4)},${lon.toFixed(4)}`,
   workspacePrefix: (workspaceId: string) => `ws:${workspaceId}:`,
 };

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogService } from './catalog.service';
 import { CacheService } from '../cache/cache.service';
+import { resetUpstreamGuards } from '../common/upstream-guard';
 
 describe('CatalogService', () => {
   let service: CatalogService;
@@ -14,6 +15,7 @@ describe('CatalogService', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    resetUpstreamGuards();
   });
 
   it('rewrites Poly Haven thumbs through /api/catalog/media', async () => {
@@ -110,5 +112,24 @@ describe('CatalogService', () => {
     const res = await service.list('avatars', '!!bad seed!!');
     expect(res.query).toBe('badseed');
     expect(res.items[0].fullUrl).toContain('badseed');
+  });
+
+  it('reuses one Poly Haven dump across different queries', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        wood_planks: { name: 'Wood', categories: ['wood'], tags: [], download_count: 1 },
+        blue_fabric: { name: 'Fabric', categories: ['fabric'], tags: ['cloth'], download_count: 2 },
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const cache = new CacheService();
+    const cached = new CatalogService(cache);
+    await cached.list('textures', 'wood');
+    await cached.list('textures', 'fabric');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await cache.onModuleDestroy();
   });
 });

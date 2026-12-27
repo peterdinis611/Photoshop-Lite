@@ -269,6 +269,37 @@
 
 .shell-nav {
   animation: shell-slide-y 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  min-width: 0;
+}
+
+/* Unlayered .dock-rail display beats Tailwind hidden — keep the name field readable */
+@media (max-width: 1279px) {
+  .shell-nav .dock-rail[aria-label='History'] {
+    display: none;
+  }
+}
+
+@media (max-width: 1535px) {
+  .shell-nav .dock-rail[aria-label='Zoom'] {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .shell-nav .dock-btn[aria-label='Load demo photo'],
+  .shell-nav .dock-btn-ai,
+  .shell-nav .dock-btn-cool,
+  .shell-nav .dock-btn-cutout,
+  .shell-nav .dock-rail[aria-label='Neural lab actions'] .dock-split {
+    display: none;
+  }
+}
+
+@media (max-width: 1279px) {
+  .shell-nav .dock-btn[aria-label='Duplicate layer'],
+  .shell-nav .dock-btn[aria-label='Flip horizontal'] {
+    display: none;
+  }
 }
 
 /* Nav separators — thin hairline, never accent */
@@ -280,104 +311,110 @@
   margin: 0 0.15rem;
 }
 
-/* Document / plate name — single compact control */
-.doc-plate-btn {
+/* Document / plate name — persistent labeled field, never crushed to initials */
+.doc-plate {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-width: 0;
-  max-width: min(240px, 28vw);
-  height: 1.75rem;
-  padding: 0 0.55rem 0 0.5rem;
+  flex: 0 0 auto;
+  width: 13.5rem;
+  min-width: 13.5rem;
+  max-width: 13.5rem;
+  height: 1.85rem;
+  padding: 0 0.5rem 0 0.45rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  cursor: pointer;
-  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 55%),
+    var(--bg-elevated);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  cursor: text;
   transition:
     border-color 0.15s ease,
-    background-color 0.15s ease;
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.doc-plate-btn:hover,
-.doc-plate-btn:focus-visible {
+.doc-plate:hover,
+.doc-plate[data-editing='true'] {
   border-color: var(--border-strong);
   background: var(--bg-subtle);
 }
 
-.doc-plate-btn[data-unnamed='true'] {
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border-subtle));
+.doc-plate[data-unnamed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border-subtle));
   background: var(--accent-dim);
 }
 
-.doc-plate-btn[data-unnamed='true']:hover,
-.doc-plate-btn[data-unnamed='true']:focus-visible {
+.doc-plate[data-unnamed='true']:hover,
+.doc-plate[data-editing='true'] {
   border-color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-.doc-plate-btn__tag {
+.doc-plate__kicker {
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: 8px;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-faint);
+  line-height: 1;
 }
 
-.doc-plate-btn[data-unnamed='true'] .doc-plate-btn__tag {
+.doc-plate[data-unnamed='true'] .doc-plate__kicker,
+.doc-plate[data-editing='true'] .doc-plate__kicker {
   color: var(--accent);
 }
 
-.doc-plate-btn__name {
+.doc-plate-input {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1;
+  outline: none;
+  user-select: text;
+  cursor: text;
 }
 
-.doc-plate-btn[data-unnamed='true'] .doc-plate-btn__name {
+.doc-plate-input::placeholder {
   color: var(--accent-hot);
+  font-weight: 500;
 }
 
-.doc-plate-btn__pen {
+.doc-plate__pen {
   flex-shrink: 0;
   width: 11px !important;
   height: 11px !important;
   color: var(--text-faint);
   opacity: 0.7;
+  pointer-events: none;
 }
 
-.doc-plate-btn:hover .doc-plate-btn__pen,
-.doc-plate-btn:focus-visible .doc-plate-btn__pen {
+.doc-plate:hover .doc-plate__pen,
+.doc-plate[data-editing='true'] .doc-plate__pen {
   color: var(--accent);
   opacity: 1;
 }
 
-.doc-plate-input {
-  height: 1.75rem;
-  width: min(200px, 28vw);
-  min-width: 8rem;
-  margin: 0;
-  padding: 0 0.55rem;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--bg-app);
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 600;
-  outline: none;
-}
-
-.doc-plate-input::placeholder {
-  color: var(--text-faint);
-  font-weight: 500;
+@media (max-width: 1023px) {
+  .doc-plate {
+    width: 11.75rem;
+    min-width: 11.75rem;
+    max-width: 11.75rem;
+  }
 }
 
 .shell-options {
@@ -955,8 +992,11 @@
 .menu-flyout {
   position: absolute;
   z-index: 100;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  padding: 6px 0;
+  max-height: min(72vh, calc(100dvh - 7.25rem));
+  padding: 0;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background:
@@ -969,6 +1009,37 @@
   font-size: 12px;
   animation: menu-flyout-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
   transform-origin: top left;
+}
+
+.menu-flyout-body {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 0;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong)) transparent;
+}
+
+.menu-flyout-body::-webkit-scrollbar {
+  width: 4px;
+}
+
+.menu-flyout-body::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 6px 0;
+}
+
+.menu-flyout-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border-strong) 80%, var(--accent));
+  border-radius: 99px;
+}
+
+.menu-flyout-body::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
 }
 
 .menu-flyout--tl {
@@ -1006,42 +1077,42 @@
   opacity: 0.9;
 }
 
-.menu-flyout--stagger > :not(.menu-flyout-sheen) {
+.menu-flyout--stagger .menu-flyout-body > * {
   opacity: 0;
   animation: menu-item-rise 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(1) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(1) {
   animation-delay: 0ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(2) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(2) {
   animation-delay: 18ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(3) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(3) {
   animation-delay: 32ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(4) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(4) {
   animation-delay: 44ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(5) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(5) {
   animation-delay: 56ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(6) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(6) {
   animation-delay: 68ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(7) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(7) {
   animation-delay: 80ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(8) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(8) {
   animation-delay: 92ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(9) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(9) {
   animation-delay: 104ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(10) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(10) {
   animation-delay: 116ms;
 }
-.menu-flyout--stagger > :not(.menu-flyout-sheen):nth-child(n + 11) {
+.menu-flyout--stagger .menu-flyout-body > :nth-child(n + 11) {
   animation-delay: 128ms;
 }
 
@@ -1460,7 +1531,7 @@
   .tab-active-ink::after,
   .progress-shimmer,
   .menu-flyout,
-  .menu-flyout--stagger > :not(.menu-flyout-sheen),
+  .menu-flyout--stagger .menu-flyout-body > *,
   .drop-empty,
   .drop-empty-orbit,
   .drop-empty-sheen::after,

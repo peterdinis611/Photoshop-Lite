@@ -104,7 +104,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     id: 'ship',
     eyebrow: 'Ship · 09',
     title: 'Save & export',
-    body: '⌘S saves a local project. ⌘⇧S saves to the API cloud (workspace-isolated). ⌘E exports PNG/JPEG/WEBP. Click the project name to rename the plate.',
+    body: '⌘S saves a local project. ⌘⇧S saves to the API cloud (workspace-isolated). ⌘E exports PNG/JPEG/WEBP. Type a plate name in the Name field beside the logo.',
     tips: ['Edit → Keyboard Shortcuts for the full list', 'Replay this tour anytime from Edit → Product Tour'],
     element: '[data-tour="tour-project-title"]',
     side: 'bottom',

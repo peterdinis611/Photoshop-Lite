@@ -5,6 +5,7 @@ import type {
   CatalogListResponseDto,
 } from '@photoshop-lite/shared-types';
 import { CacheKeys, CacheService } from '../cache/cache.service';
+import { acquireUpstream, noteUpstreamResponse } from '../common/upstream-guard';
 
 const TTL_MS = 1000 * 60 * 60; // 1h
 
@@ -62,19 +63,11 @@ export class CatalogService {
   /** CC0 PBR textures — Poly Haven public API (no key). */
   private async fetchPolyHaven(query: string): Promise<CatalogListResponseDto> {
     try {
-      const res = await fetch('https://api.polyhaven.com/assets?t=textures', {
-        headers: { Accept: 'application/json', 'User-Agent': 'PhotoshopLite/1.0' },
-      });
-      if (!res.ok) throw new Error(`Poly Haven HTTP ${res.status}`);
-      const data = (await res.json()) as Record<
-        string,
-        {
-          name?: string;
-          categories?: string[];
-          tags?: string[];
-          download_count?: number;
-        }
-      >;
+      const data = await this.cache.wrap(
+        CacheKeys.catalogTexturesRaw(),
+        () => this.loadPolyHavenDump(),
+        TTL_MS
+      );
       let entries = Object.entries(data);
       if (query) {
         entries = entries.filter(([id, meta]) => {
@@ -106,13 +99,43 @@ export class CatalogService {
     }
   }
 
+  private async loadPolyHavenDump(): Promise<
+    Record<
+      string,
+      {
+        name?: string;
+        categories?: string[];
+        tags?: string[];
+        download_count?: number;
+      }
+    >
+  > {
+    acquireUpstream('polyhaven');
+    const res = await fetch('https://api.polyhaven.com/assets?t=textures', {
+      headers: { Accept: 'application/json', 'User-Agent': 'PhotoshopLite/1.0' },
+    });
+    noteUpstreamResponse('polyhaven', res);
+    if (!res.ok) throw new Error(`Poly Haven HTTP ${res.status}`);
+    return (await res.json()) as Record<
+      string,
+      {
+        name?: string;
+        categories?: string[];
+        tags?: string[];
+        download_count?: number;
+      }
+    >;
+  }
+
   /** Lorem Picsum placeholder photos — no key. */
   private async fetchPicsum(page: number): Promise<CatalogListResponseDto> {
     try {
+      acquireUpstream('picsum');
       const res = await fetch(
         `https://picsum.photos/v2/list?page=${page}&limit=24`,
         { headers: { Accept: 'application/json', 'User-Agent': 'PhotoshopLite/1.0' } }
       );
+      noteUpstreamResponse('picsum', res);
       if (!res.ok) throw new Error(`Picsum HTTP ${res.status}`);
       const data = (await res.json()) as Array<{
         id: string;
