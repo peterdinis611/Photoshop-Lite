@@ -12,13 +12,14 @@ export function baseOptions(): BaseLayoutProps {
           <span>{appName}</span>
         </span>
       ),
-      url: '/docs',
+      url: '/',
     },
     links: [
       {
         type: 'main',
         text: 'Open editor',
         url: editorHref,
+        external: true,
       },
     ],
     githubUrl: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,

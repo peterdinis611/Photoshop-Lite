@@ -16,7 +16,13 @@
       "installCommand": "cd ../.. && bun install --frozen-lockfile --linker=hoisted",
       "buildCommand": "bun run build",
       "outputDirectory": "build/client",
-      "rewrites": [{ "source": "/docs/(.*)", "destination": "/__spa-fallback.html" }]
+      "rewrites": [
+        { "source": "/docs/assets/(.*)", "destination": "/assets/$1" },
+        { "source": "/docs/favicon.svg", "destination": "/favicon.svg" },
+        { "source": "/docs/favicon.ico", "destination": "/favicon.ico" },
+        { "source": "/docs/screenshots/(.*)", "destination": "/screenshots/$1" },
+        { "source": "/docs/(.*)", "destination": "/index.html" }
+      ]
     },
     "api": {
       "root": "apps/api/",
@@ -35,6 +41,7 @@
     { "source": "/api", "destination": { "service": "api" } },
     { "source": "/api/(.*)", "destination": { "service": "api" } },
     { "source": "/docs", "destination": { "service": "docs" } },
+    { "source": "/docs/", "destination": { "service": "docs" } },
     { "source": "/docs/(.*)", "destination": { "service": "docs" } },
     { "source": "/(.*)", "destination": { "service": "editor" } }
   ],

@@ -15,8 +15,8 @@ import { lazy } from 'react';
 const NotFound = lazy(() => import('./routes/not-found'));
 
 export const links: Route.LinksFunction = () => [
-  { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-  { rel: 'icon', href: '/favicon.ico' },
+  { rel: 'icon', href: '/docs/favicon.svg', type: 'image/svg+xml' },
+  { rel: 'icon', href: '/docs/favicon.ico' },
   { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
   {
     rel: 'preconnect',

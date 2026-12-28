@@ -3,12 +3,14 @@ import { glob } from 'node:fs/promises';
 import { createGetUrl, getSlugs } from 'fumadocs-core/source';
 import { fumadocsMdx } from 'fumadocs-mdx/vite';
 import { runnerImport } from 'vite';
-import { getPageImageUrl } from './app/lib/shared';
+import { docsImageRoute } from './app/lib/shared';
 
-const getUrl = createGetUrl('/docs');
+const getUrl = createGetUrl('/');
+const getImageUrl = createGetUrl(docsImageRoute);
 
 export default {
   ssr: false,
+  basename: '/docs/',
   async prerender({ getStaticPaths }) {
     const paths: string[] = [];
     const excluded: string[] = [];
@@ -19,7 +21,7 @@ export default {
 
     for await (const entry of glob('**/*.{md,mdx}', { cwd: 'content/docs' })) {
       const slugs = getSlugs(entry);
-      paths.push(getUrl(slugs), getPageImageUrl({ slugs }).url);
+      paths.push(getUrl(slugs), getImageUrl([...slugs, 'image.webp']));
     }
 
     const { docsLlms } = (
@@ -29,11 +31,7 @@ export default {
       })
     ).module;
     for (const path of await docsLlms.files()) {
-      paths.push(
-        path === '/llms.txt' || path === '/llms-full.txt'
-          ? `/docs${path}`
-          : `/docs/llms.mdx${path}`,
-      );
+      paths.push(path === '/llms.txt' || path === '/llms-full.txt' ? path : `/llms.mdx${path}`);
     }
 
     return paths;

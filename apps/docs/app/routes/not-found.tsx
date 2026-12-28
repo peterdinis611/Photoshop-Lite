@@ -1,9 +1,8 @@
-import type { Route } from './+types/not-found';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { Link } from 'react-router';
 import { baseOptions } from '@/lib/layout.shared';
 
-export function meta({}: Route.MetaArgs) {
+export function meta() {
   return [{ title: 'Not Found · PhotoshopLite Docs' }];
 }
 
@@ -15,7 +14,7 @@ export default function NotFound() {
         <p className="text-fd-muted-foreground mb-4">That docs URL is not on the bench.</p>
         <Link
           className="text-sm bg-fd-primary text-fd-primary-foreground rounded-full font-medium px-4 py-2.5"
-          to="/docs"
+          to="/"
         >
           Back to docs
         </Link>
