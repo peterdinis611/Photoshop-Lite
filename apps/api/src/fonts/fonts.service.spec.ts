@@ -41,6 +41,13 @@ describe('FontsService', () => {
     );
   });
 
+  it('caps oversized font queries before filtering', async () => {
+    const long = `mono${'x'.repeat(200)}`;
+    const capped = await service.list(long);
+    const exact = await service.list(long.slice(0, 80));
+    expect(capped.items).toEqual(exact.items);
+  });
+
   it('uses Google API when key is set', async () => {
     process.env.GOOGLE_FONTS_API_KEY = 'test-key';
     vi.stubGlobal(

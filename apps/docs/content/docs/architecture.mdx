@@ -1,0 +1,36 @@
+---
+title: Architecture
+description: How the editor, docs site, and Nest API sit in the monorepo.
+---
+
+PhotoshopLite is a Turborepo + Bun monorepo.
+
+```
+apps/editor     React + Konva + Zustand
+apps/docs       Fumadocs at /docs
+apps/api        NestJS proxy, projects, assets
+libs/editor-core    pixel ops, masks, project file
+libs/editor-konva   filters, stage, export
+libs/editor-ai-client
+libs/ai             Replicate / remove.bg engine
+```
+
+## Request path
+
+```
+Browser editor → /api → Nest
+  AI jobs → Replicate / fallbacks
+  Projects / assets → DATA_DIR/workspaces/{X-Workspace-Id}
+  Cache + throttle → Redis or memory
+```
+
+Docs are a separate React Router SPA. Production Vercel sends `/docs` to that build, `/api` to Nest, and everything else to the editor.
+
+## Where to change things
+
+- Canvas tools: `apps/editor/src/components/canvas/tools/`
+- Store slices: `apps/editor/src/store/slices/`
+- Pixel algorithms: `libs/editor-core`
+- Docs pages: `apps/docs/content/docs`
+
+Keep `useEditorStore` import paths stable. Put new store behavior in the matching slice, not in `editorStore.ts`.

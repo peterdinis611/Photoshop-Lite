@@ -5,14 +5,21 @@
     "getting-started",
     "---Editor---",
     "workspace",
+    "import",
     "tools",
+    "selections",
     "layers",
+    "adjustments",
+    "filters",
+    "panels",
     "neural-lab",
     "export",
     "projects",
     "shortcuts",
+    "troubleshooting",
     "---Platform---",
     "api",
-    "deploy"
+    "deploy",
+    "architecture"
   ]
 }

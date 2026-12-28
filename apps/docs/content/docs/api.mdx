@@ -39,6 +39,6 @@ All AI routes are `POST` and throttled on the AI bucket.
 
 ## Guards
 
-Throttling keys off `X-Workspace-Id`, else IP. Tune `THROTTLE_*` in `.env`. Redis (`REDIS_URL`) shares cache and limits across processes; without it the API uses memory.
+Rate limits key off the client IP. `X-Workspace-Id` isolates project and asset storage; it does not mint a fresh throttle bucket. Tune `THROTTLE_*` in `.env`. Redis (`REDIS_URL`) shares cache and limits across processes; without it the API uses memory.
 
 CORS allows the editor origin and Vercel preview URLs. Client API keys are optional overrides; server env keys are preferred.

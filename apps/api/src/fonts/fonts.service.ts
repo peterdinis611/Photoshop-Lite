@@ -20,7 +20,7 @@ export class FontsService {
 
   async list(query?: string): Promise<GoogleFontsResponseDto> {
     const catalog = await this.getCatalog();
-    const q = query?.trim().toLowerCase();
+    const q = query?.trim().toLowerCase().slice(0, 80);
     if (!q) return catalog;
 
     return this.cache.wrap(

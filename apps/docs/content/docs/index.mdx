@@ -8,21 +8,27 @@ PhotoshopLite is a local-first photo editor that runs in the browser. Open a pla
 ![Editor workspace](/docs/screenshots/editor-workspace.png)
 
 - [Getting started](/getting-started) — install, run the monorepo, open the editor
-- [Workspace](/workspace) — canvas, panels, menus, and the darkroom layout
+- [Import](/import) — place photos, PSD, Lottie, video, stock, and icons
 - [Tools](/tools) — select, paint, retouch, and measure
+- [Selections](/selections) — marquee, masks, Color Range, Select and Mask
+- [Adjustments](/adjustments) — Tone panel, Camera Raw, HDR and focus stack
+- [Filters](/filters) — classic, distort, and smart filters
+- [Panels](/panels) — History, Actions, Channels, Comps, Timeline, Variables
 - [Neural Lab](/neural-lab) — local Revive, Cutout, Clarity, and cloud jobs
-- [Export](/export) — PNG, JPEG, WEBP, AVIF, SVG, TIFF, and PDF
+- [Export](/export) — PNG, JPEG, WEBP, AVIF, SVG, TIFF, PDF, and PSD
+- [Troubleshooting](/troubleshooting) — API offline, keys, quotas, Vercel storage
 - [Deploy](/deploy) — Vercel Services: editor, docs, and API
+- [Architecture](/architecture) — monorepo layout and request path
 
 ## What stays in the browser
 
 - Canvas compositing, brushes, selections, and export
 - Local Lab recipes: Photo Revive, Cleanup, Relight, Portrait, Clarity, Color Match
 - WASM cutout, client upscale, offline caption and segment
-- `.pslite` save and open
+- `.pslite` save and open, plus partial PSD import/export
 
 ## What uses the API
 
-Cloud Lab, stock search, fonts catalog, and **Save to Cloud** / **Open from Cloud** talk to the Nest server at `/api`. Each browser sends `X-Workspace-Id` so one visitor cannot overwrite another.
+Cloud Lab, stock search, fonts catalog, Iconify, and **Save to Cloud** / **Open from Cloud** talk to the Nest server at `/api`. Each browser sends `X-Workspace-Id` so one visitor cannot overwrite another.
 
 Without provider keys, Cloud Lab fails. Local Revive, Cutout, export, and `.pslite` save still work.

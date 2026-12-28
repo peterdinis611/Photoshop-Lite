@@ -13,9 +13,12 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new GlobalExceptionFilter());
 
-  // Behind reverse proxies (Vercel / Railway / nginx) so req.ip is the client.
+  // Trust one proxy hop only when we actually sit behind Vercel or an opted-in proxy.
+  // Local :3001 must not honor a client-supplied X-Forwarded-For.
   const expressApp = app.getHttpAdapter().getInstance() as express.Express;
-  expressApp.set('trust proxy', 1);
+  if (process.env.VERCEL || process.env.TRUST_PROXY === '1') {
+    expressApp.set('trust proxy', 1);
+  }
 
   const corsOrigins = resolveCorsOrigins();
 

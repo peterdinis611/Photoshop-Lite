@@ -25,7 +25,7 @@ export class CatalogService {
   constructor(private readonly cache: CacheService) {}
 
   async list(kind: CatalogKind, query?: string, page = 1): Promise<CatalogListResponseDto> {
-    const q = (query || '').trim().toLowerCase();
+    const q = (query || '').trim().toLowerCase().slice(0, 80);
     const pageSafe = Math.max(1, Math.min(20, page));
     const key = CacheKeys.catalog(kind, q, pageSafe);
     const raw = await this.cache.wrap(key, () => this.fetchKind(kind, q, pageSafe), TTL_MS);

@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { requireWorkspaceId } from './workspace';
@@ -38,6 +39,6 @@ export function assetsRoot(workspaceId?: string): string {
 }
 
 export function newId(prefix = ''): string {
-  const id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const id = randomUUID();
   return prefix ? `${prefix}_${id}` : id;
 }

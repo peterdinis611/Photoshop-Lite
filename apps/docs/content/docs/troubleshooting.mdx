@@ -1,0 +1,32 @@
+---
+title: Troubleshooting
+description: What still works offline, and what needs the API, keys, or disk.
+---
+
+## Local work keeps going
+
+Revive, Cleanup, Relight, Portrait, Clarity, Color Match, WASM Cutout, client upscale, offline caption/segment, export, and `.pslite` save do not need provider keys.
+
+## Lab says the API is offline
+
+Start the Nest server (`bun run dev` or `bun run dev:api`). Health is `GET /api/health`. Local Lab recipes still run.
+
+## Cloud Lab fails
+
+Set `REPLICATE_API_TOKEN` or a fallback in `.env` (`HF_TOKEN`, `FAL_KEY`, `CLIPDROP_API_KEY`, and the others in `.env.example`). A key pasted in Lab → Keys is only a browser override.
+
+## Cloud save or stock fails
+
+The API must be running. Cloud lists are scoped by `X-Workspace-Id`. On Vercel, project files live in `/tmp` and vanish when the instance recycles — keep a `.pslite` download.
+
+## Quota or 413
+
+Each workspace has project, asset, and byte caps. Vercel request bodies default to 4.5 MB. Save locally, or shrink the document before **Save to Cloud**.
+
+## Drop rejected
+
+The stage drop target accepts PNG, JPEG, WEBP, GIF, AVIF, and Lottie. File → Place Image uses a wider picker (HEIC, TIFF, SVG, and others) and still decodes when the browser can read the file. Files larger than about 8K on the long edge are scaled down.
+
+## Docs CSS missing on `:4200/docs`
+
+The editor proxies `/docs` to port 4301. Start docs (`bun run dev:docs`) or use `bun run dev` so both are up. Open `/docs/` if a bare `/docs` does not redirect in your host.

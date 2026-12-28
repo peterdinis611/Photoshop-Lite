@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { timingSafeEqual } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
@@ -33,6 +34,29 @@ export function requireWorkspaceId(): string {
   return id;
 }
 
+/** Constant-time equality for workspace capability ids. */
+export function workspaceIdsEqual(left: string, right: string): boolean {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  if (a.length !== b.length) {
+    timingSafeEqual(a, a);
+    return false;
+  }
+  return timingSafeEqual(a, b);
+}
+
+function appendVary(res: Response, value: string): void {
+  const current = res.getHeader('Vary');
+  const parts = new Set(
+    String(current || '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean)
+  );
+  parts.add(value);
+  res.setHeader('Vary', [...parts].join(', '));
+}
+
 export function runWithWorkspace<T>(workspaceId: string, fn: () => T): T {
   return workspaceAls.run({ workspaceId: normalizeWorkspaceId(workspaceId) }, fn);
 }
@@ -52,9 +76,10 @@ function readWorkspaceHeader(req: Request): string | undefined {
 }
 
 /** Express/Nest middleware — scopes the request to a workspace (required). */
-export function workspaceMiddleware(req: Request, _res: Response, next: NextFunction): void {
+export function workspaceMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
     const workspaceId = normalizeWorkspaceId(readWorkspaceHeader(req));
+    appendVary(res, 'X-Workspace-Id');
     workspaceAls.run({ workspaceId }, () => next());
   } catch (err) {
     next(err);
@@ -67,7 +92,7 @@ export function workspaceMiddleware(req: Request, _res: Response, next: NextFunc
  */
 export function optionalWorkspaceMiddleware(
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction
 ): void {
   const header = readWorkspaceHeader(req);
@@ -77,6 +102,7 @@ export function optionalWorkspaceMiddleware(
   }
   try {
     const workspaceId = normalizeWorkspaceId(header);
+    appendVary(res, 'X-Workspace-Id');
     workspaceAls.run({ workspaceId }, () => next());
   } catch (err) {
     next(err);

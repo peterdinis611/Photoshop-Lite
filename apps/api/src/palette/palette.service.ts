@@ -14,7 +14,8 @@ export class PaletteService {
   constructor(private readonly cache: CacheService) {}
 
   async harmony(seedHex?: string): Promise<PaletteHarmonyResponseDto> {
-    const seed = (seedHex || 'd4923a').replace(/^#/, '').toLowerCase();
+    const raw = (seedHex || 'd4923a').replace(/^#/, '').toLowerCase().slice(0, 6);
+    const seed = /^[0-9a-f]{6}$/.test(raw) ? raw : 'd4923a';
     return this.cache.wrap(
       CacheKeys.paletteHarmony(seed),
       () => this.resolveHarmony(seed),

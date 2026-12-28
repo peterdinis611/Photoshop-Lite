@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as path from 'path';
-import { getDataRoot } from './data-paths';
+import { getDataRoot, newId } from './data-paths';
 
 describe('getDataRoot', () => {
   const prevDataDir = process.env.DATA_DIR;
@@ -23,5 +23,16 @@ describe('getDataRoot', () => {
     delete process.env.DATA_DIR;
     process.env.VERCEL = '1';
     expect(getDataRoot()).toBe(path.resolve('/tmp/photoshoplite-data'));
+  });
+});
+
+describe('newId', () => {
+  it('returns a UUID, optionally prefixed', () => {
+    expect(newId()).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    );
+    expect(newId('proj')).toMatch(
+      /^proj_[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+    );
   });
 });

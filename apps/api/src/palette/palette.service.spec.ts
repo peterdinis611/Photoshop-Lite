@@ -82,4 +82,14 @@ describe('PaletteService', () => {
     expect(res.colors[0]).toBe('#d4923a');
     expect(res.colors.length).toBeGreaterThanOrEqual(3);
   });
+
+  it('rejects oversized or non-hex seeds before calling upstream', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 503 });
+    vi.stubGlobal('fetch', fetchMock);
+    await service.harmony(`d4923a${'f'.repeat(80)}`);
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body || '{}')) as {
+      input?: unknown[];
+    };
+    expect(body.input?.[0]).toEqual([212, 146, 58]);
+  });
 });

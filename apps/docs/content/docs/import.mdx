@@ -1,0 +1,38 @@
+---
+title: Import
+description: Place photos, PSD files, Lottie, video, stock images, and icons onto the canvas.
+---
+
+A new document sizes to the first file you drop. After that, every place action adds a layer.
+
+## Photos and drops
+
+**File → Place Image / Lottie** (`⌘O`) or drag onto the stage. The editor accepts common browser images: PNG, APNG, JPEG, GIF, WEBP, BMP, AVIF, SVG, HEIC/HEIF, TIFF, ICO, and JPEG XL. HEIC, TIFF, BMP, ICO, JXL, and SVGZ are normalized so crop and Konva stay reliable. Formats with transparency stay off JPEG.
+
+Paste from the clipboard with `⌘V`. **Paste as Smart Object** keeps a linked source you can re-bake later. **Place Linked Instance** duplicates a smart object that still points at that source.
+
+Empty-stage hint: File → Open Image, paste a screenshot, up to about 8K on the long edge.
+
+## PSD
+
+**File → Open PSD…** reads layers when pixel, text, or adjustment data is available. If nothing is readable, it falls back to the flattened composite.
+
+PSD export is partial. See [Export](/export).
+
+## Lottie, video, brushes
+
+- Lottie: `.json` or `.lottie` packs become Lottie layers
+- **File → Open / Place Video…** adds a video layer
+- **File → Import Brushes (.abr)…** loads Photoshop brush tips
+
+## Stock, icons, samples
+
+**File → Stock & CC Photos…** (`⌘⇧K`) searches free-licence photos through the API. Openverse works without keys; Unsplash, Pexels, and Pixabay need their env keys.
+
+**File → Iconify Icons…** places vector icons. Thumbs go through `/api` so the browser does not hit those CDNs directly.
+
+**File → Samples** loads the built-in plates: Portrait Model, Vintage Landscape, and Product Mockup (Sneaker).
+
+## Size and inspect
+
+After an image is on the canvas, **Image → Image Size… / Optimize** (`⌘⌥I`) resizes or compresses the plate. **Canvas Size…** (`⌘⌥C`) opens the new-document dialog. Upscale 2× and 4× live on the same menu. Incoming files larger than about 8K on the long edge are scaled down.

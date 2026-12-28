@@ -14,7 +14,7 @@ import type {
 import { writeJsonAtomic } from '../common/atomic-fs';
 import { ensureDir, newId, projectsRoot } from '../common/data-paths';
 import { assertSafeId, resolveUnderRoot } from '../common/safe-id';
-import { requireWorkspaceId } from '../common/workspace';
+import { requireWorkspaceId, workspaceIdsEqual } from '../common/workspace';
 import { assertProjectQuota } from '../common/workspace-quota';
 import { CacheKeys, CacheService } from '../cache/cache.service';
 
@@ -61,7 +61,7 @@ export class ProjectsService {
     const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as StoredProject;
     const workspaceId = requireWorkspaceId();
     // Defense in depth: refuse cross-workspace reads if file was copied
-    if (raw.workspaceId && raw.workspaceId !== workspaceId) {
+    if (raw.workspaceId && !workspaceIdsEqual(raw.workspaceId, workspaceId)) {
       throw new NotFoundException({ error: `Project ${id} not found`, code: 'NOT_FOUND' });
     }
     return raw;

@@ -10,7 +10,7 @@ import type { AssetResponseDto, AssetUploadDto } from '@photoshop-lite/shared-ty
 import { writeFileAtomic, writeJsonAtomic } from '../common/atomic-fs';
 import { assetsRoot, ensureDir, newId } from '../common/data-paths';
 import { assertSafeId, resolveUnderRoot } from '../common/safe-id';
-import { requireWorkspaceId } from '../common/workspace';
+import { requireWorkspaceId, workspaceIdsEqual } from '../common/workspace';
 import { assertAssetQuota } from '../common/workspace-quota';
 import { CacheKeys, CacheService } from '../cache/cache.service';
 import { ALLOWED_UPLOAD_MIMES, normalizeUploadMime, sniffImageMime } from '../common/image-sniff';
@@ -138,7 +138,7 @@ export class AssetsService {
       CacheKeys.assetList(workspaceId),
       () =>
         this.readIndex()
-          .filter((e) => !e.workspaceId || e.workspaceId === workspaceId)
+          .filter((e) => !e.workspaceId || workspaceIdsEqual(e.workspaceId, workspaceId))
           .map((e) => this.toDto(e)),
       30_000
     );
@@ -148,7 +148,7 @@ export class AssetsService {
     const workspaceId = requireWorkspaceId();
     const safeId = assertSafeId(id, 'asset id');
     const entry = this.readIndex().find((e) => e.id === safeId);
-    if (!entry || (entry.workspaceId && entry.workspaceId !== workspaceId)) {
+    if (!entry || (entry.workspaceId && !workspaceIdsEqual(entry.workspaceId, workspaceId))) {
       throw new NotFoundException({ error: `Asset ${id} not found`, code: 'NOT_FOUND' });
     }
     const filePath = resolveUnderRoot(assetsRoot(), entry.storedName);
@@ -168,7 +168,7 @@ export class AssetsService {
     const safeId = assertSafeId(id, 'asset id');
     const index = this.readIndex();
     const entry = index.find((e) => e.id === safeId);
-    if (!entry || (entry.workspaceId && entry.workspaceId !== workspaceId)) {
+    if (!entry || (entry.workspaceId && !workspaceIdsEqual(entry.workspaceId, workspaceId))) {
       throw new NotFoundException({ error: `Asset ${id} not found`, code: 'NOT_FOUND' });
     }
     const filePath = resolveUnderRoot(assetsRoot(), entry.storedName);

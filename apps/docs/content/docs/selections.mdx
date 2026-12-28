@@ -1,0 +1,40 @@
+---
+title: Selections
+description: Build a selection, refine it, then mask, fill, or save it as a channel.
+---
+
+A selection clips the next fill, brush stroke, crop, or Lab job. Marching ants stay until you deselect.
+
+## Make a selection
+
+| Tool | Shortcut |
+| --- | --- |
+| Marquee | `M` · `⇧M` cycles rect / ellipse |
+| Lasso | `L` |
+| Polygonal Lasso | `⇧L` |
+| Magnetic Lasso | `⇧P` |
+| Magic Wand | `W` |
+| Quick Select | `⇧W` |
+| Subject Select | `⌘⌥S` |
+| Object Select | `⌘⌥O` |
+
+`⌘A` selects the whole canvas. `⌘D` deselects. `⌘⇧I` inverts.
+
+## Modify
+
+**Select** menu: Expand or Contract by 10 px, Feather 4 / 8 / 12 / 24 px. `⇧F6` feathers by 8 px. `⌘⌥↑` / `⌘⌥↓` expand or contract by 4 px.
+
+**Color Range** (`⌘⌥⇧C`) selects by sampled color on an image layer. **Select and Mask** (`⌘⌥R`) refines the edge of the current selection.
+
+## Masks, fill, channels
+
+- **Apply Selection as Mask** writes the selection onto the selected image layer
+- **Generative Fill…** fills the selection on an image layer
+- **Save Selection** (`⌘⌥⇧S`) stores a channel; **Load Last Saved** restores the latest one
+- Channels panel lists saved selections
+
+`⌘⌥M` adds or removes a layer mask. Paint black to hide, white to reveal. Refine Brush (`⇧R`) cleans a mask edge.
+
+## Paths
+
+Pen (`P`) draws a path. `⌘Enter` turns the path into a selection. `⌘⇧Enter` strokes it as a drawing. Two path layers can combine with Union, Intersect, Subtract, or Exclude.
